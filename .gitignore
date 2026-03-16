@@ -1,0 +1,16 @@
+# Build artifacts
+build/
+calibrate
+ar_overlay
+harris
+
+# Data files generated at runtime
+data/*.yml
+
+# IDE
+.vscode/
+.idea/
+*.dSYM/
+
+# macOS
+.DS_Store
