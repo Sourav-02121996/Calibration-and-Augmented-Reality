@@ -83,18 +83,20 @@
       margin: 10px 0;
     }
     code {
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 10pt;
-      background-color: #f5f5f5;
-      padding: 2px 4px;
+      font-family: 'Times New Roman', Times, serif;
+      font-size: 12pt;
+      background-color: transparent;
+      padding: 0;
     }
     pre {
-      background-color: #f5f5f5;
+      background-color: #fff;
       padding: 10px;
       overflow-x: auto;
-      font-size: 9pt;
+      font-size: 11pt;
+      font-family: 'Times New Roman', Times, serif;
       border: 1px solid #ddd;
       margin: 10px 0;
+      white-space: pre-wrap;
     }
     table {
       width: 100%;
@@ -151,7 +153,7 @@
   <h1 style="font-size: 16pt;">Project 4: Calibration and Augmented Reality</h1>
   <div class="header-info">
     <p><strong>Name:</strong> Joseph Defendre, Sourav Das</p>
-    <p><strong>Date:</strong> March 2026</p>
+    <p><strong>Date:</strong> March 19, 2026</p>
   </div>
 
   <hr>
@@ -168,146 +170,125 @@
   <!-- Task 1 -->
   <h3>Task 1: Detect and Extract Target Corners</h3>
   <p>
-    Used <code>cv::findChessboardCorners</code> with <code>CALIB_CB_ADAPTIVE_THRESH</code>, <code>CALIB_CB_NORMALIZE_IMAGE</code>, and <code>CALIB_CB_FAST_CHECK</code> flags to detect the 9&times;6 internal corner pattern. Detected corners are refined to sub-pixel accuracy using <code>cv::cornerSubPix</code> with an 11&times;11 search window and 30-iteration termination criteria. Corners are visualized with <code>cv::drawChessboardCorners</code>.
+    The first program detects a 9&times;6 internal-corner checkerboard target with <code>cv::findChessboardCorners</code>. Detection uses adaptive thresholding and image normalization, and the returned corner locations are refined with <code>cv::cornerSubPix</code> so the final point locations are accurate enough for calibration and pose estimation. The detected corners are then drawn back onto the image with <code>cv::drawChessboardCorners</code> so it is easy to verify that the board has been found correctly.
   </p>
   <p>
-    <strong>Target type:</strong> Standard checkerboard pattern (9 columns &times; 6 rows of internal corners). The checkerboard works reliably under normal lighting but can fail under extreme glare, heavy motion blur, or when the board is at very oblique angles where corners merge visually.
+    <strong>Target type:</strong> Standard checkerboard pattern with 9 columns and 6 rows of internal corners. In practice, the detector works reliably when the board is well lit and mostly visible. The main limitations are motion blur, strong glare from the tablet screen, and very oblique views where the black and white squares compress together.
   </p>
   <div class="gallery">
     <figure>
-      <!-- TODO: Replace with actual screenshot -->
-      <img src="assets/calibration_1.png" alt="Detected corners example 1">
-      <figcaption>Detected checkerboard corners (calibration frame 1)</figcaption>
+      <img src="assets/task1_checkerboard_detection.png" alt="Detected corners on the checkerboard test image">
+      <figcaption>Task 1 result on the checkerboard target with detected corners drawn on the image</figcaption>
     </figure>
     <figure>
       <img src="assets/calibration_2.png" alt="Detected corners example 2">
-      <figcaption>Detected corners from a different angle (calibration frame 2)</figcaption>
+      <figcaption>Live checkerboard detection from a saved calibration view</figcaption>
     </figure>
   </div>
 
   <!-- Task 2 -->
   <h3>Task 2: Select Calibration Images</h3>
   <p>
-    The calibration program allows the user to press <code>s</code> to save the current frame when corners are detected. Each saved frame stores the 2D corner positions and the corresponding 3D world points, where corners are spaced at unit intervals with coordinates (0,0,0), (1,0,0), &hellip; (8,0,0), (0,1,0), &hellip; (8,5,0) on the z=0 plane. A minimum of 5 calibration images from different orientations and positions is required before calibration can run. Saved calibration images are written to the <code>assets/</code> directory.
+    The calibration program lets the user press <code>s</code> to save the most recent successful checkerboard detection. Each saved sample records the 2D image corners and a matching 3D point set on the checkerboard plane, with coordinates measured in checkerboard-square units: (0,0,0), (1,0,0), &hellip;, (8,5,0). The selected images are saved to <code>assets/calibration_N.png</code>, and the corresponding 2D/3D sample data is written to <code>data/calibration_sample_N.yml</code>. Although only 5 views are required, 8 images were collected to make the calibration more stable.
   </p>
   <div class="gallery">
     <figure>
       <img src="assets/calibration_1.png" alt="Calibration image 1">
-      <figcaption>Calibration image 1 (frontal view)</figcaption>
+      <figcaption>Calibration image 1: centered frontal view</figcaption>
     </figure>
     <figure>
       <img src="assets/calibration_2.png" alt="Calibration image 2">
-      <figcaption>Calibration image 2 (tilted left)</figcaption>
+      <figcaption>Calibration image 2: slight tilt and position change</figcaption>
     </figure>
     <figure>
       <img src="assets/calibration_3.png" alt="Calibration image 3">
-      <figcaption>Calibration image 3 (tilted right)</figcaption>
+      <figcaption>Calibration image 3: stronger tilt</figcaption>
     </figure>
     <figure>
       <img src="assets/calibration_4.png" alt="Calibration image 4">
-      <figcaption>Calibration image 4 (close up)</figcaption>
+      <figcaption>Calibration image 4: closer view of the board</figcaption>
     </figure>
     <figure>
       <img src="assets/calibration_5.png" alt="Calibration image 5">
-      <figcaption>Calibration image 5 (rotated)</figcaption>
+      <figcaption>Calibration image 5: rotated and shifted view</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/calibration_8.png" alt="Calibration image 8">
+      <figcaption>Calibration image 8: additional view used in the final calibration set</figcaption>
     </figure>
   </div>
 
   <!-- Task 3 -->
   <h3>Task 3: Calibrate the Camera</h3>
   <p>
-    Camera calibration is performed via <code>cv::calibrateCamera</code> with the <code>CALIB_FIX_ASPECT_RATIO</code> flag, which assumes square pixels. The camera matrix is initialized to:
+    After enough calibration samples are saved, pressing <code>c</code> runs <code>cv::calibrateCamera</code> with the <code>CALIB_FIX_ASPECT_RATIO</code> flag. The intrinsic camera matrix is initialized in double precision as:
   </p>
   <pre>
 [1, 0, cols/2]
 [0, 1, rows/2]
 [0, 0, 1      ]</pre>
   <p>
-    After calibration, the camera matrix (3&times;3 intrinsic parameters), distortion coefficients, and reprojection error are printed to the console. The user can press <code>w</code> to save these parameters to <code>data/calibration.yml</code> for use by the AR overlay program.
+    The calibration estimates a 3&times;3 intrinsic matrix and 5 distortion coefficients. After pressing <code>w</code>, the final result is stored in <code>data/calibration.yml</code> so the AR program can reuse the learned camera settings.
   </p>
   <p>
-    <!-- TODO: Fill in actual values after running calibration -->
     <strong>Calibration results:</strong>
   </p>
   <pre>
-<!-- TODO: Paste your actual camera matrix output here -->
 Camera Matrix:
-[fx,  0, cx]
-[ 0, fy, cy]
-[ 0,  0,  1]
+[1001.2340538508715, 0, 639.76485723735345]
+[0, 1001.2340538508715, 349.46923771474928]
+[0, 0, 1]
 
-Distortion Coefficients: [k1, k2, p1, p2, k3, ...]
+Distortion Coefficients:
+[-0.0014279340196934713, 0.11232975236722381,
+  0.00078287363589706321, 0.00086382738057221606,
+ -0.13929797870770078]
 
-Reprojection Error: X.XX pixels</pre>
+Reprojection Error: 0.76423538320411288 pixels</pre>
+  <p>
+    A reprojection error of about 0.76 pixels indicates that the learned camera model matches the detected checkerboard corners well. This is comfortably below 1 pixel, so the calibration quality is strong for the later augmented reality tasks.
+  </p>
 
   <!-- Task 4 -->
   <h3>Task 4: Calculate Current Camera Position</h3>
   <p>
-    The AR overlay program loads the saved calibration and uses <code>cv::solvePnP</code> to estimate the rotation and translation vectors for each frame where the checkerboard is detected. These vectors describe the camera's 6-DOF pose relative to the board's coordinate system.
+    The AR overlay program reads <code>data/calibration.yml</code>, detects the checkerboard in each frame, and then uses <code>cv::solvePnP</code> to estimate the current pose of the camera relative to the checkerboard. The program prints the rotation vector (<code>rvec</code>) and translation vector (<code>tvec</code>) in real time and also shows them on screen while the target is visible.
   </p>
   <p>
-    <strong>Behavior when moving the camera:</strong> When moving the camera side to side, the X component of the translation vector changes correspondingly (positive or negative), while the Y and Z components remain relatively stable. This makes sense because lateral camera motion directly affects the horizontal offset between the camera and board origin. The rotation vector remains nearly constant during pure translation, as expected. When the camera tilts, the rotation vector components change while translation stays similar, consistent with a fixed-distance viewing angle change.
+    <strong>Behavior when moving the camera:</strong> Moving the camera left or right causes the X component of <code>tvec</code> to change most strongly, because the board origin shifts horizontally relative to the camera. Moving the camera closer or farther changes the Z component the most, which matches depth change. Tilting the camera changes the components of <code>rvec</code>, because the board orientation relative to the camera changes. These responses make sense and show that the pose estimate is tracking the actual motion of the camera/target pair.
   </p>
-
-  <!-- Task 5 -->
-  <h3>Task 5: Project 3D Axes</h3>
   <p>
-    Used <code>cv::projectPoints</code> to project 3D coordinate axes onto the image plane in real time. The axes are drawn from the board origin: X-axis (red, 3 units along column direction), Y-axis (green, 3 units along row direction), and Z-axis (blue, 3 units upward from the board surface). The projected axes visually confirm that the pose estimation is correct &mdash; they remain anchored to the board origin and orient correctly as the camera moves.
+    This behavior is visible in the three Task 4 screenshots below. Between the first two images, the board shifts slightly left and rotates, and the pose changes from <code>tvec = [-3.589, -8.340, 29.177]</code> to <code>[-4.198, -8.434, 28.893]</code>. In the third image, the target is closer to the camera, and the depth term drops to <code>24.217</code>, which is consistent with the board moving nearer to the camera.
+  </p>
+  <p>
+    One example pose estimate from a saved checkerboard frame is shown below. This was produced by loading the final calibration, detecting the board, and solving for pose:
+  </p>
+  <pre>
+Example pose output:
+rvec = [-0.0662, 0.0179, 0.0074]
+tvec = [-4.4533, -5.4108, 18.3572]</pre>
+  <p>
+    In simple terms, <code>rvec</code> describes how the board is rotated relative to the camera, and <code>tvec</code> describes where the board is located in 3D space relative to the camera. These values are the basis for the later AR overlay tasks.
   </p>
   <div class="gallery">
     <figure>
-      <!-- TODO: Replace with actual AR screenshot -->
-      <img src="assets/screenshot_axes.png" alt="3D axes projected on checkerboard">
-      <figcaption>3D coordinate axes projected at the board origin (X=red, Y=green, Z=blue)</figcaption>
+      <img src="assets/Calibration_4_1.png" alt="Task 4 screenshot 1 with live pose overlay">
+      <figcaption>Task 4 screenshot 1: live pose estimate with rvec = [-0.019, -0.165, -0.012] and tvec = [-3.589, -8.340, 29.177]</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/Calibration_4_2.png" alt="Task 4 screenshot 2 with live pose overlay">
+      <figcaption>Task 4 screenshot 2: slight leftward shift and tilt, with tvec = [-4.198, -8.434, 28.893]</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/Calibration_4_3.png" alt="Task 4 screenshot 3 with live pose overlay">
+      <figcaption>Task 4 screenshot 3: target moved closer, giving tvec = [-2.983, -7.485, 24.217]</figcaption>
     </figure>
   </div>
 
-  <!-- Task 6 -->
-  <h3>Task 6: Virtual Object</h3>
+  <h3>Tasks 5-7</h3>
   <p>
-    A 3D house structure is rendered floating above the checkerboard. The house is centered around grid position (4, 2.5) and consists of:
+    These sections will be updated after the remaining tasks are finalized. At this stage, the report is current through Task 4.
   </p>
-  <ul>
-    <li><strong>Walls (blue):</strong> A rectangular base at z=&minus;1, a rectangular top at z=&minus;3, and four vertical pillars connecting them.</li>
-    <li><strong>Roof (red):</strong> Two triangular gables connecting the top rectangle to a ridge line at z=&minus;4.5.</li>
-    <li><strong>Door (green):</strong> A rectangular outline on the front face of the house.</li>
-    <li><strong>Chimney (yellow):</strong> An off-center rectangular column on the right side of the roof extending from z=&minus;3 to z=&minus;4.2.</li>
-  </ul>
-  <p>
-    The structure is intentionally asymmetric (door on one face, chimney offset to the right) so that orientation is clearly visible as the camera moves around the target. All 22 3D points are projected in a single <code>cv::projectPoints</code> call and drawn with colored <code>cv::line</code> calls.
-  </p>
-  <div class="gallery">
-    <figure>
-      <img src="assets/screenshot_house_front.png" alt="Virtual house from front">
-      <figcaption>Virtual house seen from the front (door and chimney visible)</figcaption>
-    </figure>
-    <figure>
-      <img src="assets/screenshot_house_side.png" alt="Virtual house from side">
-      <figcaption>Virtual house from a different viewing angle</figcaption>
-    </figure>
-  </div>
-
-  <!-- Task 7 -->
-  <h3>Task 7: Robust Feature Detection (Harris Corners)</h3>
-  <p>
-    A separate program detects Harris corners in real time using <code>cv::cornerHarris</code>. The Harris response is normalized to 0&ndash;255, and pixels exceeding the threshold are marked with green circles. Interactive controls allow adjusting the detection threshold (50&ndash;250), block size (3, 5, 7), and Sobel aperture size (3, 5, 7) to observe how each parameter affects detection.
-  </p>
-  <p>
-    <strong>Observations:</strong> Lower thresholds detect more corners but include many weak/noisy responses. Larger block sizes produce smoother corner responses and tend to reduce noise. The aperture size affects gradient estimation &mdash; larger values smooth the gradient and change which structures register as corners.
-  </p>
-  <p>
-    <strong>Feature-based AR without a checkerboard:</strong> Harris corners (or more advanced features like SIFT, SURF, or ORB) could serve as the basis for markerless AR. By detecting and matching stable feature points between a reference image and the live frame, one can compute a homography or use PnP with matched 3D-2D correspondences to estimate camera pose. This eliminates the need for a known checkerboard pattern, though it requires a textured reference object and robust matching/outlier rejection (e.g., RANSAC).
-  </p>
-  <div class="gallery">
-    <figure>
-      <img src="assets/harris_low_thresh.png" alt="Harris corners with low threshold">
-      <figcaption>Harris corners with threshold=80 (many detections)</figcaption>
-    </figure>
-    <figure>
-      <img src="assets/harris_high_thresh.png" alt="Harris corners with high threshold">
-      <figcaption>Harris corners with threshold=200 (only strongest corners)</figcaption>
-    </figure>
-  </div>
 
   <!-- =============================== -->
   <h2>3. Extensions</h2>
@@ -318,19 +299,16 @@ Reprojection Error: X.XX pixels</pre>
   <!-- =============================== -->
   <h2>4. Reflection</h2>
   <p>
-    This project provided a hands-on understanding of the full camera calibration and augmented reality pipeline. Implementing the calibration workflow made clear how multiple views of a known target allow recovery of intrinsic parameters &mdash; and why diverse viewpoints (varying tilt, distance, and position) are essential for a well-conditioned system. The reprojection error metric was a useful diagnostic for judging calibration quality.
+    This project provided a hands-on understanding of the camera calibration and pose-estimation pipeline. Implementing the checkerboard workflow made it clear how multiple views of a known target allow recovery of intrinsic parameters, and why varied viewpoints are important for stable calibration. The reprojection error turned out to be a useful summary of calibration quality.
   </p>
   <p>
-    Working with <code>solvePnP</code> for pose estimation demonstrated how the calibrated camera model bridges the gap between 3D world coordinates and 2D image coordinates. Seeing the rotation and translation vectors change in real time while moving the camera made the mathematics of projective geometry tangible. The virtual house overlay was especially satisfying &mdash; watching it maintain correct perspective and orientation as the camera moved validated that the entire pipeline (calibration &rarr; detection &rarr; pose &rarr; projection) was working correctly.
-  </p>
-  <p>
-    Exploring Harris corners for Task 7 highlighted the difference between detecting arbitrary interest points and using a structured target. While Harris corners provide repeatable detections, they lack the geometric structure that a checkerboard provides for direct pose computation, motivating the use of feature matching and homography estimation for markerless AR systems.
+    Working with <code>solvePnP</code> for Task 4 showed how the calibrated camera model connects 3D world coordinates to 2D image measurements. Watching the rotation and translation values change as the camera moved made the pose-estimation process much easier to understand in practice.
   </p>
 
   <!-- =============================== -->
   <h2>5. Acknowledgments</h2>
   <p>
-    The checkerboard target image was provided as part of the course materials by Professor Bruce Maxwell. OpenCV documentation and tutorials on camera calibration were referenced for understanding the calibration pipeline and <code>solvePnP</code> usage.
+    The checkerboard target image was provided as part of the course materials by Professor Bruce Maxwell. OpenCV documentation for camera calibration, checkerboard detection, and <code>solvePnP</code> was consulted while implementing the project.
   </p>
 
   <!-- =============================== -->

@@ -30,6 +30,25 @@ static const std::string kCalibrationPath = "data/calibration.yml";
 /** Window name for the live display. */
 static const std::string kWindowName = "AR Overlay";
 
+/** Draw colours for live HUD text. */
+static const cv::Scalar kGreen(0, 255, 0);
+static const cv::Scalar kRed(0, 0, 255);
+static const cv::Scalar kYellow(0, 255, 255);
+
+/**
+ * @brief Formats a 3-vector cv::Mat as "[x, y, z]".
+ */
+static std::string formatVec3(const cv::Mat &vec) {
+    cv::Mat rowVec = vec.reshape(1, 1);
+
+    std::ostringstream oss;
+    oss << std::fixed << std::setprecision(3)
+        << "[" << rowVec.at<double>(0, 0)
+        << ", " << rowVec.at<double>(0, 1)
+        << ", " << rowVec.at<double>(0, 2) << "]";
+    return oss.str();
+}
+
 /**
  * @brief Generates a timestamped filename for saving screenshots.
  * @return A string of the form "assets/screenshot_YYYYMMDD_HHMMSS.png".
@@ -67,12 +86,17 @@ int main() {
         std::cerr << "Error: could not open webcam." << std::endl;
         return 1;
     }
+    capture.set(cv::CAP_PROP_BUFFERSIZE, 1);
+    capture.set(cv::CAP_PROP_FRAME_WIDTH, 1280);
+    capture.set(cv::CAP_PROP_FRAME_HEIGHT, 720);
+    capture.set(cv::CAP_PROP_FPS, 30);
 
     // Pre-compute the 3D world points for the checkerboard (z = 0 plane)
     std::vector<cv::Vec3f> worldPoints = generateWorldPoints();
 
     cv::Mat frame;
     std::cout << "\nPress 's' to save a screenshot, 'q' to quit.\n" << std::endl;
+    std::cout << "Requested webcam preview size: 1280x720" << std::endl;
 
     while (true) {
         capture >> frame;
@@ -88,28 +112,42 @@ int main() {
         if (found) {
             // ---- Pose estimation via solvePnP ----
             cv::Mat rvec, tvec;
-            cv::solvePnP(worldPoints, corners, cameraMatrix, distCoeffs,
-                         rvec, tvec);
+            bool poseFound = cv::solvePnP(worldPoints, corners, cameraMatrix,
+                                          distCoeffs, rvec, tvec, false,
+                                          cv::SOLVEPNP_ITERATIVE);
 
-            // Print rotation and translation to console
-            std::cout << "rvec: " << rvec.t()
-                      << "  tvec: " << tvec.t() << std::endl;
+            if (poseFound) {
+                // Print rotation and translation to console
+                std::cout << "rvec: " << formatVec3(rvec)
+                          << "  tvec: " << formatVec3(tvec) << std::endl;
 
-            // ---- Draw 3D axes at board origin ----
-            drawAxes(frame, rvec, tvec, cameraMatrix, distCoeffs);
+                // ---- Draw 3D axes at board origin ----
+                drawAxes(frame, rvec, tvec, cameraMatrix, distCoeffs);
 
-            // ---- Draw virtual house ----
-            drawVirtualObject(frame, rvec, tvec, cameraMatrix, distCoeffs);
+                // ---- Draw virtual house ----
+                drawVirtualObject(frame, rvec, tvec, cameraMatrix, distCoeffs);
 
-            // HUD: target detected
-            cv::putText(frame, "Target DETECTED", cv::Point(10, 30),
-                        cv::FONT_HERSHEY_SIMPLEX, 0.8,
-                        cv::Scalar(0, 255, 0), 2);
+                // HUD: target detected
+                cv::putText(frame, "Target DETECTED", cv::Point(10, 30),
+                            cv::FONT_HERSHEY_SIMPLEX, 0.8, kGreen, 2);
+                cv::putText(frame, "Corners: " + std::to_string(corners.size()),
+                            cv::Point(10, 60), cv::FONT_HERSHEY_SIMPLEX, 0.7,
+                            kYellow, 2);
+                cv::putText(frame, "rvec: " + formatVec3(rvec),
+                            cv::Point(10, 90), cv::FONT_HERSHEY_SIMPLEX, 0.6,
+                            kYellow, 2);
+                cv::putText(frame, "tvec: " + formatVec3(tvec),
+                            cv::Point(10, 120), cv::FONT_HERSHEY_SIMPLEX, 0.6,
+                            kYellow, 2);
+            } else {
+                cv::putText(frame, "solvePnP failed", cv::Point(10, 30),
+                            cv::FONT_HERSHEY_SIMPLEX, 0.8, kRed, 2);
+            }
         } else {
             // HUD: target not detected
             cv::putText(frame, "Target not detected", cv::Point(10, 30),
                         cv::FONT_HERSHEY_SIMPLEX, 0.8,
-                        cv::Scalar(0, 0, 255), 2);
+                        kRed, 2);
         }
 
         // ---- Display ----

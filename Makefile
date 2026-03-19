@@ -25,16 +25,16 @@ all: dirs $(CALIB_TARGET) $(AR_TARGET) $(HARRIS_TARGET)
 dirs:
 	@mkdir -p $(OBJDIR) assets data
 
-$(CALIB_TARGET): $(CALIB_OBJS)
+$(CALIB_TARGET): $(CALIB_OBJS) | dirs
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
-$(AR_TARGET): $(AR_OBJS)
+$(AR_TARGET): $(AR_OBJS) | dirs
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
-$(HARRIS_TARGET): $(HARRIS_OBJS)
+$(HARRIS_TARGET): $(HARRIS_OBJS) | dirs
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
-$(OBJDIR)/%.o: $(SRCDIR)/%.cpp
+$(OBJDIR)/%.o: $(SRCDIR)/%.cpp | dirs
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:

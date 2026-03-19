@@ -6,6 +6,7 @@
  */
 
 #include "calibration_utils.h"
+#include <algorithm>
 #include <iostream>
 
 /**
@@ -16,18 +17,49 @@
  */
 bool detectCheckerboard(const cv::Mat &frame, std::vector<cv::Point2f> &corners)
 {
-    // Convert to grayscale for corner detection
-    cv::Mat gray;
-    cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
+    corners.clear();
 
-    // Attempt to find the internal corners of the checkerboard
-    bool found = cv::findChessboardCorners(gray, CHECKERBOARD_SIZE, corners,
-                                           cv::CALIB_CB_ADAPTIVE_THRESH |
-                                           cv::CALIB_CB_NORMALIZE_IMAGE |
-                                           cv::CALIB_CB_FAST_CHECK);
+    // Convert to grayscale for corner detection.
+    cv::Mat gray;
+    if (frame.channels() == 1) {
+        gray = frame;
+    } else {
+        cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
+    }
+
+    // Run the expensive checkerboard search on a downscaled image first to
+    // keep the live preview responsive on high-resolution webcam frames.
+    static const int kMaxDetectionDimension = 960;
+    double detectionScale = 1.0;
+    cv::Mat detectionGray = gray;
+    int maxDimension = std::max(gray.cols, gray.rows);
+    if (maxDimension > kMaxDetectionDimension) {
+        detectionScale = static_cast<double>(kMaxDetectionDimension) /
+                         static_cast<double>(maxDimension);
+        cv::resize(gray, detectionGray, cv::Size(), detectionScale,
+                   detectionScale, cv::INTER_AREA);
+    }
+
+    // Attempt a quick check first, then retry without FAST_CHECK for frames
+    // where the board is visible but the quick rejection is too aggressive.
+    int searchFlags = cv::CALIB_CB_ADAPTIVE_THRESH |
+                      cv::CALIB_CB_NORMALIZE_IMAGE;
+    bool found = cv::findChessboardCorners(detectionGray, CHECKERBOARD_SIZE, corners,
+                                           searchFlags | cv::CALIB_CB_FAST_CHECK);
+    if (!found) {
+        found = cv::findChessboardCorners(detectionGray, CHECKERBOARD_SIZE, corners,
+                                          searchFlags);
+    }
 
     if (found) {
-        // Refine corner locations to sub-pixel accuracy
+        if (detectionScale != 1.0) {
+            for (cv::Point2f &corner : corners) {
+                corner.x /= static_cast<float>(detectionScale);
+                corner.y /= static_cast<float>(detectionScale);
+            }
+        }
+
+        // Refine corner locations to sub-pixel accuracy.
         cv::Size winSize(11, 11);
         cv::Size zeroZone(-1, -1);
         cv::TermCriteria criteria(cv::TermCriteria::EPS + cv::TermCriteria::COUNT,
@@ -84,6 +116,34 @@ void saveCalibration(const std::string &filename, const cv::Mat &cameraMatrix,
 
     fs.release();
     std::cout << "Calibration saved to " << filename << std::endl;
+}
+
+/**
+ * @brief Saves one selected calibration image and its 2D/3D correspondences.
+ * @param filename Output YAML file path.
+ * @param imagePath Path to the saved calibration image.
+ * @param corners Detected 2D checkerboard corners for this sample.
+ * @param worldPoints Corresponding 3D checkerboard corner coordinates.
+ * @return true if writing succeeded, false otherwise.
+ */
+bool saveCalibrationSample(const std::string &filename,
+                           const std::string &imagePath,
+                           const std::vector<cv::Point2f> &corners,
+                           const std::vector<cv::Vec3f> &worldPoints)
+{
+    cv::FileStorage fs(filename, cv::FileStorage::WRITE);
+    if (!fs.isOpened()) {
+        std::cerr << "Error: Could not open " << filename
+                  << " for writing." << std::endl;
+        return false;
+    }
+
+    fs << "image_path" << imagePath;
+    fs << "corner_count" << static_cast<int>(corners.size());
+    fs << "corners" << corners;
+    fs << "world_points" << worldPoints;
+    fs.release();
+    return true;
 }
 
 /**

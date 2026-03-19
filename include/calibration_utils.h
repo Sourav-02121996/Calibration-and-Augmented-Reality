@@ -36,6 +36,19 @@ void saveCalibration(const std::string &filename, const cv::Mat &cameraMatrix,
                      const cv::Mat &distCoeffs, double reprojError);
 
 /**
+ * @brief Saves one selected calibration sample to disk.
+ * @param filename Output YAML file path.
+ * @param imagePath Path to the saved calibration image.
+ * @param corners Detected 2D checkerboard corners for this sample.
+ * @param worldPoints Corresponding 3D checkerboard corner coordinates.
+ * @return true if the sample file was written successfully, false otherwise.
+ */
+bool saveCalibrationSample(const std::string &filename,
+                           const std::string &imagePath,
+                           const std::vector<cv::Point2f> &corners,
+                           const std::vector<cv::Vec3f> &worldPoints);
+
+/**
  * @brief Loads camera calibration parameters from a YAML file.
  * @param filename Input file path.
  * @param cameraMatrix Output 3x3 intrinsic camera matrix.
