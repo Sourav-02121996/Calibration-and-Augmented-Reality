@@ -1,124 +1,251 @@
-# Project 4: Calibration and Augmented Reality
+# CS 5330 - Pattern Recognition and Computer Vision
+## Project 4: Calibration and Augmented Reality
 
-**Authors:** Joseph Defendre, Sourav Das
-**Course:** CS 5330 - Pattern Recognition and Computer Vision
-**Date:** Spring 2026
+**Name:** Joseph Defendre, Sourav Das  
+**Date:** March 18 2026  
+**Course:** CS 5330 Pattern Recognition and Computer Vision  
+**Project:** Project 4: Calibration and Augmented Reality
 
-## Overview
+## Description
 
-Camera calibration and augmented reality system using OpenCV. Detects a 9x6 checkerboard pattern, calibrates the camera, estimates pose in real time, and renders virtual 3D objects that track with the target.
+This project implements a camera calibration and augmented reality system using OpenCV. The project begins with checkerboard-based camera calibration, then uses the learned intrinsic parameters to estimate camera pose in real time and draw virtual 3D content into the scene.
 
-## Building
+The main project components are:
+
+- Checkerboard corner detection and extraction
+- Interactive calibration frame collection
+- Camera intrinsic calibration with reprojection error reporting
+- Real-time pose estimation with `solvePnP`
+- 3D axes and projected board outline rendering
+- A multi-colored 3D rocket virtual object
+- Harris corner detection for robust feature exploration
+
+Extensions implemented:
+
+- Non-checkerboard image target AR using `assets/new_target.jpg`
+- ORB feature-point tracking AR with planar target pose recovery
+- Optional multi-target mode in `feature_ar` for `assets/new_target.jpg` and `checkerboard.png`
+
+## Building Instructions
+
+### Prerequisites
+
+- OpenCV 4.x installed and accessible through `pkg-config`
+- C++17-compatible compiler
+- `make`
+
+### Build Steps
+
+1. Navigate to the project directory:
+
+   ```bash
+   cd /Users/souravdas/Documents/CS5330/project4-calibration-ar
+   ```
+
+2. Build all targets:
+
+   ```bash
+   make
+   ```
+
+3. The executables will be created in the project root:
+
+   - `calibrate`
+   - `ar_overlay`
+   - `harris`
+   - `feature_ar`
+
+To rebuild only the feature AR target:
 
 ```bash
-make
+make feature_ar
 ```
 
-Requires OpenCV 4 installed and accessible via `pkg-config`.
+To clean the build:
 
-## Programs
+```bash
+make clean
+```
 
-### calibrate (Tasks 1-3)
-Camera calibration tool. Detects checkerboard corners, collects calibration images, and computes camera intrinsics.
+## Running Instructions
+
+### 1. Camera Calibration (Tasks 1-3)
 
 ```bash
 ./calibrate
 ```
 
-Or run Task 1 against the bundled static checkerboard image:
+Or test the checkerboard detector on the bundled image:
 
 ```bash
 ./calibrate checkerboard.png
 ```
 
-**Controls:**
-- `s` - Save current frame for calibration (need 5+ frames)
-- `c` - Run calibration and print the initial/final matrices plus reprojection error
-- `w` - Write calibration to `data/calibration.yml`
-- `q` - Quit
-
-When you press `s`, the program stores the last successful checkerboard detection in memory for calibration, writes an annotated image to `assets/calibration_N.png`, and writes the matching 2D/3D sample data to `data/calibration_sample_N.yml`.
-When you press `c`, the program requires at least 5 saved views, initializes a `CV_64FC1` 3x3 camera matrix at the image center, estimates 5 distortion coefficients with `cv::CALIB_FIX_ASPECT_RATIO`, and reports the final reprojection error for Task 3.
-
-### ar_overlay (Tasks 4-6)
-Augmented reality overlay. Loads calibration, estimates camera pose, and draws 3D axes + a floating virtual object on the checkerboard.
+### 2. Checkerboard AR Overlay (Tasks 4-6)
 
 ```bash
 ./ar_overlay
 ```
 
-**Controls:**
-- `s` - Save screenshot
-- `q` - Quit
+This requires a previously saved calibration file:
 
-For Task 4, `./ar_overlay` reads `data/calibration.yml`, detects the checkerboard each frame, uses `solvePnP` to estimate the camera pose, prints `rvec` and `tvec` in real time, and shows those values on screen while the target is visible.
-For Task 5, it projects both 3D axes and a cyan board outline with `projectPoints`.
-For Task 6, it draws a multi-colored floating rocket made from projected 3D line segments.
+```text
+data/calibration.yml
+```
 
-### harris (Task 7)
-Harris corner feature detection with adjustable parameters.
+### 3. Harris Corner Detector (Task 7)
 
 ```bash
 ./harris
 ```
 
-Or run Task 7 on the bundled pattern image:
+Or test on the bundled fiducial image:
 
 ```bash
 ./harris fiducial_pattern.jpeg
 ```
 
-**Controls:**
-- `+`/`-` - Adjust detection threshold
-- `b` - Cycle block size
-- `k` - Cycle aperture size
-- `s` - Save screenshot
-- `q` - Quit
-
-Task 7 uses Harris corners and marks local maxima of the normalized Harris response. It can run on the live webcam or on a static image pattern so different thresholds and settings can be compared directly.
-
-### feature_ar (Uber extension 2)
-Feature-point tracking AR using ORB descriptors and the intrinsic calibration
-learned from the checkerboard workflow. This same program also implements the
-non-checkerboard target extension by defaulting to the image target
-`assets/new_target.jpg`.
+### 4. Feature / Image Target AR (Extensions)
 
 ```bash
 ./feature_ar
 ```
 
-By default, `./feature_ar` uses `assets/new_target.jpg` as the planar reference
-target and the live webcam as the scene input. The target should be visible in
-the camera view as a printed sheet or on a display.
+By default this uses:
 
-You can also provide a custom reference image, plus an optional scene image or
-video:
+```text
+assets/new_target.jpg
+```
+
+You can also provide a specific reference target:
 
 ```bash
-./feature_ar my_target.jpg
-./feature_ar my_target.jpg scene_video.mp4
+./feature_ar assets/new_target.jpg
 ./feature_ar checkerboard.png
+./feature_ar fiducial_pattern.jpeg
+```
+
+Multi-target auto mode:
+
+```bash
 ./feature_ar --auto
 ```
 
-If you provide a reference image explicitly, `feature_ar` uses only that target.
-`./feature_ar --auto` enables the multi-target mode that tries both
-`assets/new_target.jpg` and `checkerboard.png`.
+## Keyboard Controls
 
-**Controls:**
-- `s` - Save screenshot
-- `q` - Quit
+### `calibrate`
 
-`feature_ar` detects ORB keypoints on the reference target and the current
-frame, matches descriptors with a ratio test, estimates a homography with
-RANSAC, and uses the 4 target corners as a non-checkerboard image plane for
-pose recovery. Once the target is acquired, optical flow tracks those corners
-frame-to-frame for a more stable overlay. The program then draws the target
-outline, 3D axes, and the same floating rocket used in the checkerboard AR
-path.
+| Key | Action |
+| --- | --- |
+| `s` | Save current checkerboard detection for calibration |
+| `c` | Run calibration (requires at least 5 saved frames) |
+| `w` | Write calibration to `data/calibration.yml` |
+| `q` | Quit |
 
-## Video URLs
-(To be added)
+### `ar_overlay`
+
+| Key | Action |
+| --- | --- |
+| `s` | Save screenshot to `assets/` |
+| `q` | Quit |
+
+### `harris`
+
+| Key | Action |
+| --- | --- |
+| `+` / `=` | Increase Harris threshold |
+| `-` / `_` | Decrease Harris threshold |
+| `b` | Cycle block size |
+| `k` | Cycle Sobel aperture size |
+| `s` | Save screenshot to `assets/` |
+| `q` | Quit |
+
+### `feature_ar`
+
+| Key | Action |
+| --- | --- |
+| `s` | Save screenshot to `assets/` |
+| `q` | Quit |
+
+## File Structure
+
+### Source Files
+
+- `src/calibration.cpp` - Main program for Tasks 1-3
+- `src/ar_overlay.cpp` - Main program for Tasks 4-6
+- `src/harris.cpp` - Main program for Task 7
+- `src/feature_ar.cpp` - Extension program for feature/image-target AR
+- `src/calibration_utils.cpp` - Checkerboard detection and calibration I/O
+- `src/virtual_object.cpp` - 3D rocket, axes, and projected outline drawing
+
+### Header Files
+
+- `include/calibration_utils.h` - Checkerboard/calibration utility declarations
+- `include/virtual_object.h` - Virtual object and overlay declarations
+
+### Build / Config Files
+
+- `Makefile` - Build configuration
+- `.clangd` - clangd include-path configuration
+- `.vscode/c_cpp_properties.json` - VS Code IntelliSense include configuration
+
+### Important Data / Assets
+
+- `checkerboard.png` - Checkerboard target image
+- `fiducial_pattern.jpeg` - Feature-rich planar target used for testing
+- `assets/new_target.jpg` - Custom non-checkerboard image target
+- `data/calibration.yml` - Saved camera intrinsic calibration
+- `data/calibration_sample_*.yml` - Saved calibration correspondences
+- `assets/*.png` - Saved screenshots and report images
+- `report.html` - Project report source
+- `README.md` - Markdown project overview
+
+### Executables After Build
+
+- `calibrate`
+- `ar_overlay`
+- `harris`
+- `feature_ar`
+
+## Screenshots
+
+### Task 1: Checkerboard Detection
+
+![Task 1 checkerboard detection](assets/task1_checkerboard_detection.png)
+
+### Tasks 4-5: Pose Estimation and Projected Geometry
+
+![Task 4 pose estimation](assets/Calibration_4_1.png)
+
+![Task 5 projected axes and outline](assets/screenshot_20260319_184434.png)
+
+### Task 6: Virtual Rocket Object
+
+![Task 6 rocket overlay](assets/task6_rocket_1.png)
+
+### Task 7: Harris Corner Detection
+
+![Task 7 Harris corners](assets/harris_1.png)
+
+### Uber Extension 2: ORB Feature-Point AR
+
+![Uber extension 2 ORB feature AR](assets/feature_ar_1.png)
+
+### Non-Checkerboard Target Extension
+
+![Non-checkerboard target AR](assets/feature_ar_5.png)
 
 ## Time Travel Days
-None used.
+
+Time travel days used: 0
+
+## Acknowledgements
+
+- **OpenCV Documentation**  
+  Reference for camera calibration, checkerboard detection, feature matching, homography estimation, optical flow, `solvePnP`, and `projectPoints`.
+
+- **CS 5330 Course Materials**  
+  Project specification and course guidance for calibration, pose estimation, and augmented reality tasks.
+
+- **Professor Bruce Maxwell**  
+  Provided the checkerboard target image and assignment framework.
