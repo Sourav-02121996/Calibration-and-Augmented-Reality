@@ -1,7 +1,12 @@
 /**
  * @file virtual_object.cpp
+ *
+ * Authors: Joseph Defendre,
+ *          Sourav Das
+ *
+ * Date: March 16, 2026
+ *
  * @brief Implementation of 3D virtual object drawing functions for AR overlay.
- * @author Joseph Defendre
  *
  * Projects 3D geometry onto the image plane using the camera's intrinsic
  * parameters and the board-to-camera pose obtained from solvePnP.
@@ -47,19 +52,52 @@ void drawAxes(cv::Mat &frame, const cv::Mat &rvec, const cv::Mat &tvec,
 }
 
 /**
- * @brief Draws a multi-colored 3D house structure floating above the checkerboard.
+ * @brief Projects a rectangle slightly outside the checkerboard boundary.
  *
- * The house is centered around column 4, row 2.5 of the checkerboard grid.
- * It consists of:
- *   - A rectangular base at z = -1 (slightly above the board surface)
- *   - A rectangular top at z = -3
- *   - Four vertical pillars connecting base to top
- *   - A triangular roof peaking at z = -4.5
- *   - A door outline on the front face
- *   - A chimney on the roof
+ * The four 3D points lie on the board plane (z = 0) and surround the
+ * 9x6 internal-corner grid. This provides an explicit Task 5 visualization
+ * of reprojected target corners in addition to the 3D axes.
+ */
+void drawProjectedBoardOutline(cv::Mat &frame, const cv::Mat &rvec,
+                               const cv::Mat &tvec,
+                               const cv::Mat &cameraMatrix,
+                               const cv::Mat &distCoeffs) {
+    std::vector<cv::Vec3f> boardOutlinePoints = {
+        {-0.5f, -0.5f, 0.0f},
+        {8.5f, -0.5f, 0.0f},
+        {8.5f,  5.5f, 0.0f},
+        {-0.5f,  5.5f, 0.0f}
+    };
+
+    std::vector<cv::Point2f> projectedPoints;
+    cv::projectPoints(boardOutlinePoints, rvec, tvec, cameraMatrix, distCoeffs,
+                      projectedPoints);
+
+    static const cv::Scalar kOutlineColor(255, 255, 0);
+    static const int kLineThickness = 2;
+    static const int kCornerRadius = 5;
+
+    for (int i = 0; i < 4; ++i) {
+        cv::line(frame, projectedPoints[i], projectedPoints[(i + 1) % 4],
+                 kOutlineColor, kLineThickness);
+        cv::circle(frame, projectedPoints[i], kCornerRadius,
+                   kOutlineColor, cv::FILLED);
+    }
+}
+
+/**
+ * @brief Draws a multi-colored 3D rocket structure floating above the checkerboard.
  *
- * The structure is intentionally asymmetric (off-center chimney, door on one
- * face only) so the viewer can easily judge orientation.
+ * The object is centered near column 4, row 2.5 of the checkerboard grid and
+ * consists of:
+ *   - A blue rectangular rocket body
+ *   - A red nose cone
+ *   - Yellow fins near the base
+ *   - A green diamond-shaped window on the front face
+ *   - A cyan service pod mounted on one side
+ *
+ * The service pod and unequal fins make the object asymmetric so its
+ * orientation is easy to verify while debugging.
  *
  * @param frame Input/output BGR image.
  * @param rvec Rotation vector from solvePnP.
@@ -69,51 +107,54 @@ void drawAxes(cv::Mat &frame, const cv::Mat &rvec, const cv::Mat &tvec,
  */
 void drawVirtualObject(cv::Mat &frame, const cv::Mat &rvec, const cv::Mat &tvec,
                        const cv::Mat &cameraMatrix, const cv::Mat &distCoeffs) {
-    // ---- Define all 3D points for the house ----
-    // House centre: column 4, row 2.5 on the checkerboard grid
-    // Half-widths: 1.5 in X, 1.0 in Y
-
-    // Base rectangle at z = -1 (just above board)
+    // ---- Define all 3D points for the rocket ----
     static const float kBaseZ = -1.0f;
-    static const float kTopZ  = -3.0f;
-    static const float kRoofZ = -4.5f;
+    static const float kBodyTopZ = -4.0f;
+    static const float kNoseTipZ = -5.6f;
 
-    // Base corners (index 0-3)
-    //   0 --- 1
-    //   |     |
-    //   3 --- 2
     std::vector<cv::Vec3f> pts = {
-        {2.5f, 1.5f, kBaseZ},   // 0  front-left  base
-        {5.5f, 1.5f, kBaseZ},   // 1  front-right base
-        {5.5f, 3.5f, kBaseZ},   // 2  back-right  base
-        {2.5f, 3.5f, kBaseZ},   // 3  back-left   base
+        // Rocket body base rectangle (0-3)
+        {3.35f, 1.90f, kBaseZ},     // 0 front-left base
+        {4.65f, 1.90f, kBaseZ},     // 1 front-right base
+        {4.65f, 3.10f, kBaseZ},     // 2 back-right base
+        {3.35f, 3.10f, kBaseZ},     // 3 back-left base
 
-        // Top corners (index 4-7), same XY as base
-        {2.5f, 1.5f, kTopZ},    // 4  front-left  top
-        {5.5f, 1.5f, kTopZ},    // 5  front-right top
-        {5.5f, 3.5f, kTopZ},    // 6  back-right  top
-        {2.5f, 3.5f, kTopZ},    // 7  back-left   top
+        // Rocket body top rectangle (4-7)
+        {3.35f, 1.90f, kBodyTopZ},  // 4 front-left top
+        {4.65f, 1.90f, kBodyTopZ},  // 5 front-right top
+        {4.65f, 3.10f, kBodyTopZ},  // 6 back-right top
+        {3.35f, 3.10f, kBodyTopZ},  // 7 back-left top
 
-        // Roof ridge (index 8-9): runs along Y at the center X
-        {4.0f, 1.5f, kRoofZ},   // 8  front ridge
-        {4.0f, 3.5f, kRoofZ},   // 9  back ridge
+        // Nose cone tip and shoulder center points (8-10)
+        {4.00f, 2.50f, kNoseTipZ},  // 8 nose tip
+        {4.00f, 1.90f, -4.7f},      // 9 front shoulder
+        {4.00f, 3.10f, -4.7f},      // 10 back shoulder
 
-        // Door on the front face (index 10-13)
-        {3.2f, 1.5f, kBaseZ},   // 10 door bottom-left
-        {3.8f, 1.5f, kBaseZ},   // 11 door bottom-right
-        {3.8f, 1.5f, -2.2f},    // 12 door top-right
-        {3.2f, 1.5f, -2.2f},    // 13 door top-left
+        // Left fin (11-13)
+        {3.35f, 2.10f, -1.0f},      // 11 fin root upper
+        {2.80f, 2.00f, -0.4f},      // 12 fin outer tip
+        {3.35f, 2.55f, -0.8f},      // 13 fin root rear
 
-        // Chimney (index 14-17): four vertical edges on the roof, right side
-        {4.8f, 2.0f, kTopZ},    // 14 chimney base bottom-left
-        {5.2f, 2.0f, kTopZ},    // 15 chimney base bottom-right
-        {5.2f, 2.4f, kTopZ},    // 16 chimney base back-right
-        {4.8f, 2.4f, kTopZ},    // 17 chimney base back-left
+        // Right fin, slightly different size for asymmetry (14-16)
+        {4.65f, 2.95f, -1.0f},      // 14 fin root upper
+        {5.25f, 3.05f, -0.2f},      // 15 fin outer tip
+        {4.65f, 2.40f, -0.75f},     // 16 fin root front
 
-        {4.8f, 2.0f, -4.2f},    // 18 chimney top front-left
-        {5.2f, 2.0f, -4.2f},    // 19 chimney top front-right
-        {5.2f, 2.4f, -4.2f},    // 20 chimney top back-right
-        {4.8f, 2.4f, -4.2f}     // 21 chimney top back-left
+        // Front window diamond (17-20)
+        {4.00f, 1.90f, -2.15f},     // 17 bottom
+        {4.28f, 1.90f, -2.55f},     // 18 right
+        {4.00f, 1.90f, -2.95f},     // 19 top
+        {3.72f, 1.90f, -2.55f},     // 20 left
+
+        // Side service pod on the right side (21-28)
+        {4.65f, 2.35f, -2.2f},      // 21 pod body inner front low
+        {5.30f, 2.35f, -2.2f},      // 22 pod body outer front low
+        {5.30f, 2.85f, -2.2f},      // 23 pod body outer back low
+        {4.65f, 2.85f, -2.2f},      // 24 pod body inner back low
+        {4.65f, 2.35f, -3.0f},      // 25 pod body inner front high
+        {5.30f, 2.35f, -3.0f},      // 26 pod body outer front high
+        {5.30f, 2.85f, -3.0f},      // 27 pod body outer back high
+        {4.65f, 2.85f, -3.0f}       // 28 pod body inner back high
     };
 
     // Project all 3D points to the image plane in one call
@@ -125,71 +166,65 @@ void drawVirtualObject(cv::Mat &frame, const cv::Mat &rvec, const cv::Mat &tvec,
 
     static const int kThick = 2;
 
-    // ---- Walls (blue) ----
-    static const cv::Scalar kWallColor(255, 120, 0);  // blue-ish
+    // ---- Rocket body (blue) ----
+    static const cv::Scalar kBodyColor(255, 120, 0);
+    cv::line(frame, pt(0), pt(1), kBodyColor, kThick);
+    cv::line(frame, pt(1), pt(2), kBodyColor, kThick);
+    cv::line(frame, pt(2), pt(3), kBodyColor, kThick);
+    cv::line(frame, pt(3), pt(0), kBodyColor, kThick);
 
-    // Base rectangle
-    cv::line(frame, pt(0), pt(1), kWallColor, kThick);
-    cv::line(frame, pt(1), pt(2), kWallColor, kThick);
-    cv::line(frame, pt(2), pt(3), kWallColor, kThick);
-    cv::line(frame, pt(3), pt(0), kWallColor, kThick);
+    cv::line(frame, pt(4), pt(5), kBodyColor, kThick);
+    cv::line(frame, pt(5), pt(6), kBodyColor, kThick);
+    cv::line(frame, pt(6), pt(7), kBodyColor, kThick);
+    cv::line(frame, pt(7), pt(4), kBodyColor, kThick);
 
-    // Top rectangle
-    cv::line(frame, pt(4), pt(5), kWallColor, kThick);
-    cv::line(frame, pt(5), pt(6), kWallColor, kThick);
-    cv::line(frame, pt(6), pt(7), kWallColor, kThick);
-    cv::line(frame, pt(7), pt(4), kWallColor, kThick);
+    cv::line(frame, pt(0), pt(4), kBodyColor, kThick);
+    cv::line(frame, pt(1), pt(5), kBodyColor, kThick);
+    cv::line(frame, pt(2), pt(6), kBodyColor, kThick);
+    cv::line(frame, pt(3), pt(7), kBodyColor, kThick);
 
-    // Vertical pillars
-    cv::line(frame, pt(0), pt(4), kWallColor, kThick);
-    cv::line(frame, pt(1), pt(5), kWallColor, kThick);
-    cv::line(frame, pt(2), pt(6), kWallColor, kThick);
-    cv::line(frame, pt(3), pt(7), kWallColor, kThick);
+    // ---- Nose cone (red) ----
+    static const cv::Scalar kNoseColor(0, 0, 255);
+    cv::line(frame, pt(4), pt(8), kNoseColor, kThick);
+    cv::line(frame, pt(5), pt(8), kNoseColor, kThick);
+    cv::line(frame, pt(6), pt(8), kNoseColor, kThick);
+    cv::line(frame, pt(7), pt(8), kNoseColor, kThick);
+    cv::line(frame, pt(4), pt(9), kNoseColor, kThick);
+    cv::line(frame, pt(5), pt(9), kNoseColor, kThick);
+    cv::line(frame, pt(7), pt(10), kNoseColor, kThick);
+    cv::line(frame, pt(6), pt(10), kNoseColor, kThick);
 
-    // ---- Roof (red) ----
-    static const cv::Scalar kRoofColor(0, 0, 255);
+    // ---- Fins (yellow) ----
+    static const cv::Scalar kFinColor(0, 220, 255);
+    cv::line(frame, pt(11), pt(12), kFinColor, kThick);
+    cv::line(frame, pt(12), pt(13), kFinColor, kThick);
+    cv::line(frame, pt(13), pt(11), kFinColor, kThick);
 
-    // Front triangle
-    cv::line(frame, pt(4), pt(8), kRoofColor, kThick);
-    cv::line(frame, pt(5), pt(8), kRoofColor, kThick);
+    cv::line(frame, pt(14), pt(15), kFinColor, kThick);
+    cv::line(frame, pt(15), pt(16), kFinColor, kThick);
+    cv::line(frame, pt(16), pt(14), kFinColor, kThick);
 
-    // Back triangle
-    cv::line(frame, pt(7), pt(9), kRoofColor, kThick);
-    cv::line(frame, pt(6), pt(9), kRoofColor, kThick);
+    // ---- Window (green) ----
+    static const cv::Scalar kWindowColor(0, 200, 0);
+    cv::line(frame, pt(17), pt(18), kWindowColor, kThick);
+    cv::line(frame, pt(18), pt(19), kWindowColor, kThick);
+    cv::line(frame, pt(19), pt(20), kWindowColor, kThick);
+    cv::line(frame, pt(20), pt(17), kWindowColor, kThick);
 
-    // Ridge line
-    cv::line(frame, pt(8), pt(9), kRoofColor, kThick);
+    // ---- Side pod (cyan) ----
+    static const cv::Scalar kPodColor(255, 255, 0);
+    cv::line(frame, pt(21), pt(22), kPodColor, kThick);
+    cv::line(frame, pt(22), pt(23), kPodColor, kThick);
+    cv::line(frame, pt(23), pt(24), kPodColor, kThick);
+    cv::line(frame, pt(24), pt(21), kPodColor, kThick);
 
-    // Side roof edges
-    cv::line(frame, pt(4), pt(7), kRoofColor, kThick);
-    cv::line(frame, pt(5), pt(6), kRoofColor, kThick);
+    cv::line(frame, pt(25), pt(26), kPodColor, kThick);
+    cv::line(frame, pt(26), pt(27), kPodColor, kThick);
+    cv::line(frame, pt(27), pt(28), kPodColor, kThick);
+    cv::line(frame, pt(28), pt(25), kPodColor, kThick);
 
-    // ---- Door (green) ----
-    static const cv::Scalar kDoorColor(0, 200, 0);
-
-    cv::line(frame, pt(10), pt(11), kDoorColor, kThick);
-    cv::line(frame, pt(11), pt(12), kDoorColor, kThick);
-    cv::line(frame, pt(12), pt(13), kDoorColor, kThick);
-    cv::line(frame, pt(13), pt(10), kDoorColor, kThick);
-
-    // ---- Chimney (yellow) ----
-    static const cv::Scalar kChimneyColor(0, 220, 255);
-
-    // Bottom rectangle
-    cv::line(frame, pt(14), pt(15), kChimneyColor, kThick);
-    cv::line(frame, pt(15), pt(16), kChimneyColor, kThick);
-    cv::line(frame, pt(16), pt(17), kChimneyColor, kThick);
-    cv::line(frame, pt(17), pt(14), kChimneyColor, kThick);
-
-    // Top rectangle
-    cv::line(frame, pt(18), pt(19), kChimneyColor, kThick);
-    cv::line(frame, pt(19), pt(20), kChimneyColor, kThick);
-    cv::line(frame, pt(20), pt(21), kChimneyColor, kThick);
-    cv::line(frame, pt(21), pt(18), kChimneyColor, kThick);
-
-    // Vertical edges
-    cv::line(frame, pt(14), pt(18), kChimneyColor, kThick);
-    cv::line(frame, pt(15), pt(19), kChimneyColor, kThick);
-    cv::line(frame, pt(16), pt(20), kChimneyColor, kThick);
-    cv::line(frame, pt(17), pt(21), kChimneyColor, kThick);
+    cv::line(frame, pt(21), pt(25), kPodColor, kThick);
+    cv::line(frame, pt(22), pt(26), kPodColor, kThick);
+    cv::line(frame, pt(23), pt(27), kPodColor, kThick);
+    cv::line(frame, pt(24), pt(28), kPodColor, kThick);
 }

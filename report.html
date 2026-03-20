@@ -161,7 +161,7 @@
   <!-- =============================== -->
   <h2>1. Project Description</h2>
   <p>
-    This project implements a camera calibration and augmented reality system using OpenCV. The system detects a 9&times;6 internal-corner checkerboard target in real time, collects calibration images interactively, and computes intrinsic camera parameters using Zhang's method via <code>cv::calibrateCamera</code>. Once calibrated, a separate AR program estimates the camera's 6-DOF pose relative to the target using <code>cv::solvePnP</code> and renders 3D coordinate axes and a multi-colored virtual house that tracks the board in real time. A third program demonstrates Harris corner feature detection with interactive parameter tuning, exploring how robust features could serve as an alternative basis for AR without a known target pattern.
+    This project implements a camera calibration and augmented reality system using OpenCV. The system detects a 9&times;6 internal-corner checkerboard target in real time, collects calibration images interactively, and computes intrinsic camera parameters using Zhang's method via <code>cv::calibrateCamera</code>. Once calibrated, a separate AR program estimates the camera's 6-DOF pose relative to the target using <code>cv::solvePnP</code> and renders 3D coordinate axes together with a multi-colored virtual rocket that tracks the board in real time. A third program demonstrates Harris corner feature detection with interactive parameter tuning, exploring how robust features could serve as an alternative basis for AR without a known target pattern.
   </p>
 
   <!-- =============================== -->
@@ -189,7 +189,10 @@
   <!-- Task 2 -->
   <h3>Task 2: Select Calibration Images</h3>
   <p>
-    The calibration program lets the user press <code>s</code> to save the most recent successful checkerboard detection. Each saved sample records the 2D image corners and a matching 3D point set on the checkerboard plane, with coordinates measured in checkerboard-square units: (0,0,0), (1,0,0), &hellip;, (8,5,0). The selected images are saved to <code>assets/calibration_N.png</code>, and the corresponding 2D/3D sample data is written to <code>data/calibration_sample_N.yml</code>. Although only 5 views are required, 8 images were collected to make the calibration more stable.
+    The calibration program lets the user press 's' to save the most recent successful checkerboard detection. Each saved sample records the 2D image corners and a matching 3D point set on the checkerboard plane, with coordinates measured in checkerboard-square units: (0,0,0), (1,0,0), &hellip;, (8,5,0). The selected images are saved to <code>'assets/calibration_N.png'</code>, and the corresponding 2D/3D sample data is written to <code>'data/calibration_sample_N.yml'</code>. Although only 5 views are required, 8 images were collected to make the calibration more stable.
+  </p>
+  <p>
+    As required by the assignment, the report includes calibration images with the chessboard corners highlighted. In particular, <code>'assets/calibration_2.png'</code> shows the detected internal corners overlaid on the checkerboard and is representative of the saved calibration views used in the final calibration set.
   </p>
   <div class="gallery">
     <figure>
@@ -246,7 +249,7 @@ Distortion Coefficients:
 
 Reprojection Error: 0.76423538320411288 pixels</pre>
   <p>
-    A reprojection error of about 0.76 pixels indicates that the learned camera model matches the detected checkerboard corners well. This is comfortably below 1 pixel, so the calibration quality is strong for the later augmented reality tasks.
+    The report therefore includes both the calibration matrix and the corresponding error estimate, as requested in the assignment. A reprojection error of about 0.76 pixels indicates that the learned camera model matches the detected checkerboard corners well. This is comfortably below 1 pixel, so the calibration quality is strong for the later augmented reality tasks.
   </p>
 
   <!-- Task 4 -->
@@ -285,31 +288,161 @@ tvec = [-4.4533, -5.4108, 18.3572]</pre>
     </figure>
   </div>
 
-  <h3>Tasks 5-7</h3>
+  <!-- Task 5 -->
+  <h3>Task 5: Project Outside Corners or 3D Axes</h3>
   <p>
-    These sections will be updated after the remaining tasks are finalized. At this stage, the report is current through Task 4.
+    Given the pose estimate from Task 4, the AR program uses <code>cv::projectPoints</code> to project 3D geometry back onto the image in real time. Two visualizations are shown. First, 3D coordinate axes are attached to the board origin, with the X axis in red, Y axis in green, and Z axis in blue. Second, a cyan rectangular outline is projected around the checkerboard using four 3D points that lie slightly outside the 9&times;6 internal-corner grid on the board plane.
+  </p>
+  <p>
+    The projected geometry appears in the correct locations on the target. As the board rotates, translates, or changes distance from the camera, both the axes and the cyan outline remain aligned with the checkerboard instead of drifting in the image. This indicates that the pose estimate and projection step are working correctly.
+  </p>
+  <p>
+    In direct response to the assignment question, the reprojected points do show up in the right places. The screenshots below capture this step and show that the projected axes and outside-corner outline remain attached to the board as the pose changes.
+  </p>
+  <div class="gallery">
+    <figure>
+      <img src="assets/screenshot_20260319_184434.png" alt="Task 5 screenshot 1 with projected outline and axes">
+      <figcaption>Task 5 screenshot 1: projected axes and cyan board outline aligned with the checkerboard</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/screenshot_20260319_184439.png" alt="Task 5 screenshot 2 with projected outline and axes">
+      <figcaption>Task 5 screenshot 2: the projected geometry stays attached as the board orientation changes</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/screenshot_20260319_184449.png" alt="Task 5 screenshot 3 with projected outline and axes">
+      <figcaption>Task 5 screenshot 3: the axes and reprojected corners continue to line up after another pose change</figcaption>
+    </figure>
+  </div>
+
+  <!-- Task 6 -->
+  <h3>Task 6: Create a Virtual Object</h3>
+  <p>
+    The virtual object for this project is a multi-colored 3D rocket built entirely from line segments in board-centered world coordinates. The structure floats above the checkerboard by using negative Z values, so it appears elevated above the target instead of lying flat on the board plane. The rocket is intentionally more distinctive than a simple debugging shape and includes asymmetric details that make orientation easy to judge.
+  </p>
+  <p>
+    The object contains a blue rocket body, a red nose cone, yellow fins, a green front window, and a cyan side pod mounted on one side. The side pod and the unequal fin shapes intentionally break symmetry, so it is easy to tell whether the projected orientation is correct as the camera moves around the board.
+  </p>
+  <p>
+    All object vertices are defined in 3D world coordinates and projected into image coordinates with <code>cv::projectPoints</code> using the current <code>rvec</code>, <code>tvec</code>, camera matrix, and distortion coefficients. The resulting 2D endpoints are then connected with colored <code>cv::line</code> calls. In practice, the rocket remains locked to the checkerboard and keeps the correct perspective as the target rotates or changes distance from the camera.
+  </p>
+  <p>
+    This satisfies the report requirement to describe the virtual object and include screenshots of the system in action. The screenshots below show the rocket floating above the board from several viewpoints while maintaining the correct orientation.
+  </p>
+  <div class="gallery">
+    <figure>
+      <img src="assets/task6_rocket_1.png" alt="Task 6 screenshot 1 with virtual rocket">
+      <figcaption>Task 6 screenshot 1: the floating rocket appears above the checkerboard with its body, fins, and side pod clearly visible</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/task6_rocket_2.png" alt="Task 6 screenshot 2 with virtual rocket">
+      <figcaption>Task 6 screenshot 2: the object maintains its orientation and perspective after the camera pose changes</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/task6_rocket_3.png" alt="Task 6 screenshot 3 with virtual rocket">
+      <figcaption>Task 6 screenshot 3: the asymmetric fins and side pod help confirm that the projected orientation stays consistent</figcaption>
+    </figure>
+  </div>
+
+  <h3>Task 7</h3>
+  <p>
+    For the robust feature task, a separate Harris corner detector program was used. The program computes <code>cv::cornerHarris</code> on each frame, normalizes the response to the 0&ndash;255 range, and marks local maxima above a user-controlled threshold. The detector supports interactive threshold adjustment, block size changes, and Sobel aperture changes. For a repeatable demonstration, the chosen pattern was <code>fiducial_pattern.jpeg</code>, which contains several strong black/white corners and nested rectangular structures.
+  </p>
+  <p>
+    The Harris detector responds strongly at black/white intensity junctions, so the fiducial marker produces stable detections around the outer border, the square windows, and the internal block features. Lower thresholds show many more points, including weaker responses around nearby edges, while higher thresholds keep only the strongest corners. Increasing the block size smooths the response and changes which corners survive, while changing the aperture size affects gradient estimation and can bring back additional features.
+  </p>
+  <p>
+    <strong>How these features could support AR:</strong> feature points like Harris corners can be used as the basis for markerless augmented reality by detecting repeatable points on a reference object and matching them to the live frame. Once stable correspondences are found, a homography or a 3D pose estimate can be computed, allowing virtual content to be attached to a scene without relying on a checkerboard target. In practice, Harris corners would typically be paired with descriptor matching and an outlier rejection method such as RANSAC.
+  </p>
+  <p>
+    The screenshots below document the system working under several parameter settings, which addresses the assignment requirement to include screenshots or videos from this step. Together they show that the detector can repeatedly find a useful set of feature points on the test target.
+  </p>
+  <div class="gallery">
+    <figure>
+      <img src="assets/harris_1.png" alt="Task 7 Harris corners on fiducial pattern example 1">
+      <figcaption>Task 7 screenshot 1: fiducial pattern with threshold = 150, block size = 3, ksize = 3, producing 58 detected corners</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/harris_2.png" alt="Task 7 Harris corners on fiducial pattern example 2">
+      <figcaption>Task 7 screenshot 2: increasing the threshold to 200 reduces the detections to 23 stronger corners</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/harris_3.png" alt="Task 7 Harris corners on fiducial pattern example 3">
+      <figcaption>Task 7 screenshot 3: using threshold = 200 with block size = 7 keeps 23 corners but changes the response shape through stronger local smoothing</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/harris_4.png" alt="Task 7 Harris corners on fiducial pattern example 4">
+      <figcaption>Task 7 screenshot 4: threshold = 130, block size = 7, and ksize = 5 produces 58 corners, showing how the aperture size and threshold together affect the feature set</figcaption>
+    </figure>
+  </div>
+  <p>
+    These four examples demonstrate the main Harris tradeoff: lower thresholds and more permissive settings produce more candidate features but also more clutter, while higher thresholds isolate the strongest corners. Parameter changes do not just alter the number of points; they also change which corners are treated as the most robust features on the pattern.
   </p>
 
   <!-- =============================== -->
   <h2>3. Extensions</h2>
   <p>
-    No extensions were implemented for this project.
+    <strong>Uber extension 2:</strong> point tracking and augmented reality with ORB feature points. In addition to the checkerboard-based AR system, a separate feature-tracking AR program was implemented using the calibrated camera intrinsics learned from the checkerboard workflow. The reference target for this extension is <code>fiducial_pattern.jpeg</code>, which contains strong repeatable corners and internal structure suitable for descriptor matching.
   </p>
+  <p>
+    The extension detects ORB keypoints and descriptors on the reference target and on the live frame, matches them with a ratio test, and estimates a homography with RANSAC to locate the planar target in the image. Once the target is found, the system recovers a camera pose for the image target and projects the same 3D rocket object used in the checkerboard AR portion of the assignment. To make the overlay more stable in video, the implementation also smooths the recovered target corners and pose across frames and keeps the pose alive briefly across short tracking dropouts.
+  </p>
+  <p>
+    In practice, this extension demonstrates that augmented reality can be attached to a feature-rich image target rather than only to a calibration checkerboard. The projected rocket remains aligned with the fiducial image as the camera viewpoint changes, showing that feature correspondences, homography estimation, and calibrated pose recovery are sufficient to support markerless planar AR.
+  </p>
+  <div class="gallery">
+    <figure>
+      <img src="assets/feature_ar_1.png" alt="Uber extension 2 screenshot 1 with ORB-based feature AR">
+      <figcaption>Uber extension 2 screenshot 1: ORB feature tracking locks onto the fiducial target and places the rocket on the image plane</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/feature_ar_2.png" alt="Uber extension 2 screenshot 2 with ORB-based feature AR">
+      <figcaption>Uber extension 2 screenshot 2: the rocket remains attached to the target as the viewing angle changes</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/feature_ar_3.png" alt="Uber extension 2 screenshot 3 with ORB-based feature AR">
+      <figcaption>Uber extension 2 screenshot 3: the tracked target outline, feature points, and projected 3D object remain consistent in another pose</figcaption>
+    </figure>
+  </div>
+  <p>
+    <strong>Non-checkerboard target extension:</strong> the AR system was also adapted to work with a non-checkerboard image target, using the book-cover style image <code>assets/new_target.jpg</code> as the reference object. The four outer corners of the printed/displayed image define the target plane, while ORB features inside the artwork are used to locate the target in the live frame. Once the target is found, the system estimates the pose of that image plane and places the same 3D rocket object relative to the image instead of the checkerboard.
+  </p>
+  <p>
+    This extension shows that the AR pipeline is not limited to calibration boards or fiducial-style patterns. The chosen target image contains strong distinctive structure in the text, skeleton illustration, syringe, and stethoscope, which provides many stable local features for matching. As a result, the rocket can be anchored to the book-cover image while the camera viewpoint changes, demonstrating augmented reality on a custom planar target selected by the user.
+  </p>
+  <div class="gallery">
+    <figure>
+      <img src="assets/feature_ar_5.png" alt="Non-checkerboard target extension screenshot 1">
+      <figcaption>Non-checkerboard extension screenshot 1: the rocket is attached to the custom book-cover image target instead of the checkerboard</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/feature_ar_6.png" alt="Non-checkerboard target extension screenshot 2">
+      <figcaption>Non-checkerboard extension screenshot 2: the projected target outline and rocket remain aligned after a viewpoint change</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/feature_ar_7.png" alt="Non-checkerboard target extension screenshot 3">
+      <figcaption>Non-checkerboard extension screenshot 3: the image-target pose remains stable enough to keep the rocket attached in another camera pose</figcaption>
+    </figure>
+  </div>
 
   <!-- =============================== -->
   <h2>4. Reflection</h2>
   <p>
-    This project provided a hands-on understanding of the camera calibration and pose-estimation pipeline. Implementing the checkerboard workflow made it clear how multiple views of a known target allow recovery of intrinsic parameters, and why varied viewpoints are important for stable calibration. The reprojection error turned out to be a useful summary of calibration quality.
+    This project made the full calibration-to-AR pipeline feel much more concrete than it did in lecture. Before implementing it, camera calibration seemed like a mostly mathematical procedure, but building it step by step showed how practical details affect the result. We learned that good calibration is not just about collecting enough images, but about collecting varied images with different distances, tilts, and positions. Once we started watching the reprojection error and comparing the final overlays, it became much easier to understand why a small error matters so much for convincing augmented reality.
   </p>
   <p>
-    Working with <code>solvePnP</code> for Task 4 showed how the calibrated camera model connects 3D world coordinates to 2D image measurements. Watching the rotation and translation values change as the camera moved made the pose-estimation process much easier to understand in practice.
+    One of the first issues we ran into was stability during checkerboard detection and calibration. Some frames looked visually fine to us but still produced weaker detections because of glare, blur, or an awkward viewing angle. Early on, this made the calibration less stable than expected. We got around that by saving more diverse calibration views, checking that the corner count was correct before using a frame, and paying closer attention to whether the board was fully visible and sharply focused. That made the calibration matrix much more reliable and improved everything that came after it.
+  </p>
+  <p>
+    The most challenging part of the project was extending the AR system beyond the checkerboard. Getting feature-based tracking working on image targets was harder than the base assignment because the target could be found one frame and then drift or flicker in the next. We initially saw jitter and occasional loss of the virtual object even when the target was mostly still. We improved that by combining feature matching with homography estimation, using the target corners to recover pose, and then smoothing the pose across frames. Adding optical-flow-based tracking also helped maintain continuity after the initial target acquisition. That part of the project was probably the most valuable learning experience, because it showed the difference between a pipeline that works in principle and one that works reliably enough to demonstrate live.
   </p>
 
   <!-- =============================== -->
   <h2>5. Acknowledgments</h2>
-  <p>
-    The checkerboard target image was provided as part of the course materials by Professor Bruce Maxwell. OpenCV documentation for camera calibration, checkerboard detection, and <code>solvePnP</code> was consulted while implementing the project.
-  </p>
+  <ul>
+    <li><strong>OpenCV Documentation.</strong> Reference for camera calibration, checkerboard detection, feature matching, homography estimation, optical flow, <code>solvePnP</code>, and <code>projectPoints</code>.</li>
+    <li><strong>CS 5330 Course Materials.</strong> The project specification and course guidance informed the calibration, pose-estimation, and augmented reality portions of the implementation.</li>
+    <li><strong>Professor Bruce Maxwell.</strong> Provided the checkerboard target image and the assignment framework.</li>
+  </ul>
 
   <!-- =============================== -->
   <h2>6. Time Travel Days</h2>

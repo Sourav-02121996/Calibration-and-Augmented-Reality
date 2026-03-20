@@ -1,14 +1,19 @@
 /**
  * @file ar_overlay.cpp
+ *
+ * Authors: Joseph Defendre,
+ *          Sourav Das
+ *
+ * Date: March 16, 2026
+ *
  * @brief Main program for Tasks 4-6: pose estimation, 3D axes, and virtual object overlay.
- * @author Joseph Defendre
  *
  * Loads a previously saved camera calibration, opens the webcam, and for every
  * frame where the checkerboard target is visible:
  *   - Estimates the board-to-camera pose with solvePnP
  *   - Prints rotation and translation vectors to the console
  *   - Draws 3D coordinate axes at the board origin
- *   - Draws a 3D virtual house floating above the board
+ *   - Draws a 3D virtual rocket floating above the board
  *
  * Controls:
  *   's'  -- save a screenshot to assets/
@@ -124,7 +129,11 @@ int main() {
                 // ---- Draw 3D axes at board origin ----
                 drawAxes(frame, rvec, tvec, cameraMatrix, distCoeffs);
 
-                // ---- Draw virtual house ----
+                // ---- Draw projected board outline for Task 5 ----
+                drawProjectedBoardOutline(frame, rvec, tvec,
+                                          cameraMatrix, distCoeffs);
+
+                // ---- Draw virtual rocket ----
                 drawVirtualObject(frame, rvec, tvec, cameraMatrix, distCoeffs);
 
                 // HUD: target detected

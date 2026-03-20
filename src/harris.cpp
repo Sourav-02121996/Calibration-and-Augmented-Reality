@@ -1,7 +1,12 @@
 /**
  * @file harris.cpp
+ *
+ * Authors: Joseph Defendre,
+ *          Sourav Das
+ *
+ * Date: March 16, 2026
+ *
  * @brief Standalone Harris corner feature detection program with interactive controls.
- * @author Joseph Defendre
  *
  * Captures live webcam frames, computes the Harris corner response,
  * and overlays detected corners on the display.  The user can adjust
@@ -11,6 +16,7 @@
 #include <string>
 #include <vector>
 #include <ctime>
+#include <filesystem>
 #include <iomanip>
 #include <sstream>
 #include "opencv2/opencv.hpp"
@@ -31,8 +37,8 @@ static const int CORNER_THICKNESS = 2;
 /// Colour used to draw detected corners (green).
 static const cv::Scalar CORNER_COLOUR(0, 255, 0);
 
-/// Colour used for HUD text (white).
-static const cv::Scalar HUD_COLOUR(255, 255, 255);
+/// Colour used for HUD text (neon green).
+static const cv::Scalar HUD_COLOUR(57, 255, 20);
 
 /// HUD font parameters.
 static const int    HUD_FONT      = cv::FONT_HERSHEY_SIMPLEX;
@@ -43,6 +49,9 @@ static const int    HUD_LINE_HEIGHT = 22;
 /// Allowed block sizes and aperture sizes for cycling.
 static const std::vector<int> BLOCK_SIZES   = {3, 5, 7};
 static const std::vector<int> KSIZE_OPTIONS = {3, 5, 7};
+
+/** Maximum width used for static-image display. */
+static const int MAX_STATIC_DISPLAY_WIDTH = 1280;
 
 /**
  * @brief Generates a timestamped filename for saving screenshots.
@@ -88,7 +97,7 @@ static int cycleValue(const std::vector<int> &options, int current) {
  * @param cornerCount Number of corners detected in this frame.
  */
 static void drawHUD(cv::Mat &frame, int threshold, int blockSize,
-                    int ksize, int cornerCount) {
+                    int ksize, int cornerCount, bool useStaticImage) {
     int y = 25;
     auto put = [&](const std::string &text) {
         cv::putText(frame, text, cv::Point(10, y),
@@ -101,27 +110,113 @@ static void drawHUD(cv::Mat &frame, int threshold, int blockSize,
     put("Block size: " + std::to_string(blockSize) + "  [b]");
     put("Ksize: " + std::to_string(ksize) + "  [k]");
     put("Corners: " + std::to_string(cornerCount));
+    if (useStaticImage) {
+        put("Input: static image");
+    }
     put("[s] save  [q] quit");
+}
+
+/**
+ * @brief Resizes a static image for easier on-screen viewing.
+ * @param image Input image.
+ * @return Either the original image or a downscaled copy.
+ */
+static cv::Mat resizeForDisplay(const cv::Mat &image) {
+    if (image.cols <= MAX_STATIC_DISPLAY_WIDTH) {
+        return image.clone();
+    }
+
+    double scale = static_cast<double>(MAX_STATIC_DISPLAY_WIDTH) /
+                   static_cast<double>(image.cols);
+    cv::Mat resized;
+    cv::resize(image, resized, cv::Size(), scale, scale, cv::INTER_AREA);
+    return resized;
+}
+
+/**
+ * @brief Computes Harris corners and overlays local maxima on the frame.
+ * @param frame Input/output BGR image.
+ * @param threshold Threshold in normalized Harris response space.
+ * @param blockSize Harris block size.
+ * @param ksize Sobel aperture size.
+ * @return Number of detected feature points.
+ */
+static int renderHarrisDetections(cv::Mat &frame, int threshold,
+                                  int blockSize, int ksize) {
+    cv::Mat gray, harrisResponse, harrisNorm, dilatedResponse;
+    cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
+
+    harrisResponse = cv::Mat::zeros(gray.size(), CV_32FC1);
+    cv::cornerHarris(gray, harrisResponse, blockSize, ksize, HARRIS_K);
+
+    cv::normalize(harrisResponse, harrisNorm, 0, 255, cv::NORM_MINMAX,
+                  CV_32FC1);
+    cv::dilate(harrisNorm, dilatedResponse, cv::Mat());
+
+    int cornerCount = 0;
+    for (int r = 1; r < harrisNorm.rows - 1; ++r) {
+        for (int c = 1; c < harrisNorm.cols - 1; ++c) {
+            float response = harrisNorm.at<float>(r, c);
+            bool isLocalMaximum =
+                response == dilatedResponse.at<float>(r, c);
+
+            if (response > threshold && isLocalMaximum) {
+                cv::circle(frame, cv::Point(c, r),
+                           CORNER_RADIUS, CORNER_COLOUR, CORNER_THICKNESS,
+                           cv::LINE_AA);
+                ++cornerCount;
+            }
+        }
+    }
+
+    return cornerCount;
 }
 
 /**
  * @brief Programme entry point.
  * @return 0 on normal exit, 1 on camera failure.
  */
-int main() {
-    cv::VideoCapture camera(0);
-    if (!camera.isOpened()) {
-        std::cerr << "Error: could not open webcam." << std::endl;
-        return 1;
+int main(int argc, char *argv[]) {
+    bool useStaticImage = argc > 1;
+    std::string imagePath;
+    cv::Mat staticImage;
+    cv::VideoCapture camera;
+
+    if (useStaticImage) {
+        imagePath = argv[1];
+        staticImage = cv::imread(imagePath);
+        if (staticImage.empty()) {
+            std::cerr << "Error: could not load image: " << imagePath
+                      << std::endl;
+            return 1;
+        }
+        staticImage = resizeForDisplay(staticImage);
+    } else {
+        camera.open(0);
+        if (!camera.isOpened()) {
+            std::cerr << "Error: could not open webcam." << std::endl;
+            return 1;
+        }
+        camera.set(cv::CAP_PROP_BUFFERSIZE, 1);
+        camera.set(cv::CAP_PROP_FRAME_WIDTH, 1280);
+        camera.set(cv::CAP_PROP_FRAME_HEIGHT, 720);
+        camera.set(cv::CAP_PROP_FPS, 30);
     }
+
+    std::filesystem::create_directories("assets");
 
     int threshold = DEFAULT_THRESHOLD;
     int blockSize = BLOCK_SIZES[0];
     int ksize     = KSIZE_OPTIONS[0];
 
-    cv::Mat frame, gray, harrisResponse, harrisNorm, harrisScaled;
+    cv::Mat frame;
 
     std::cout << "Harris Corner Detector" << std::endl;
+    if (useStaticImage) {
+        std::cout << "  input image: " << imagePath << std::endl;
+    } else {
+        std::cout << "  input: default webcam" << std::endl;
+    }
     std::cout << "  +/-  adjust threshold" << std::endl;
     std::cout << "  b    cycle block size" << std::endl;
     std::cout << "  k    cycle aperture size" << std::endl;
@@ -129,38 +224,22 @@ int main() {
     std::cout << "  q    quit" << std::endl;
 
     while (true) {
-        camera >> frame;
+        if (useStaticImage) {
+            frame = staticImage.clone();
+        } else {
+            camera >> frame;
+        }
         if (frame.empty()) {
             std::cerr << "Warning: blank frame grabbed." << std::endl;
             break;
         }
 
-        // Convert to grayscale for Harris computation.
-        cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
-
-        // Compute Harris corner response.
-        harrisResponse = cv::Mat::zeros(gray.size(), CV_32FC1);
-        cv::cornerHarris(gray, harrisResponse, blockSize, ksize, HARRIS_K);
-
-        // Normalize response to 0-255 range for thresholding.
-        cv::normalize(harrisResponse, harrisNorm, 0, 255, cv::NORM_MINMAX,
-                      CV_32FC1);
-
-        // Threshold and mark strong corners.
-        int cornerCount = 0;
-        for (int r = 0; r < harrisNorm.rows; ++r) {
-            for (int c = 0; c < harrisNorm.cols; ++c) {
-                if (static_cast<int>(harrisNorm.at<float>(r, c)) > threshold) {
-                    cv::circle(frame, cv::Point(c, r),
-                               CORNER_RADIUS, CORNER_COLOUR, CORNER_THICKNESS,
-                               cv::LINE_AA);
-                    ++cornerCount;
-                }
-            }
-        }
+        int cornerCount = renderHarrisDetections(frame, threshold,
+                                                 blockSize, ksize);
 
         // Overlay HUD information.
-        drawHUD(frame, threshold, blockSize, ksize, cornerCount);
+        drawHUD(frame, threshold, blockSize, ksize, cornerCount,
+                useStaticImage);
 
         cv::imshow("Harris Corner Detector", frame);
 
@@ -190,7 +269,9 @@ int main() {
         }
     }
 
-    camera.release();
+    if (camera.isOpened()) {
+        camera.release();
+    }
     cv::destroyAllWindows();
     return 0;
 }

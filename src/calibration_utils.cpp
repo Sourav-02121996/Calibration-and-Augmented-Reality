@@ -1,8 +1,13 @@
 /**
  * @file calibration_utils.cpp
+ *
+ * Authors: Joseph Defendre,
+ *          Sourav Das
+ *
+ * Date: March 16, 2026
+ *
  * @brief Implementation of camera calibration utility functions for checkerboard
  *        detection, world-point generation, and calibration I/O.
- * @author Joseph Defendre
  */
 
 #include "calibration_utils.h"

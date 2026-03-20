@@ -20,7 +20,12 @@ HARRIS_SRCS = $(SRCDIR)/harris.cpp
 HARRIS_OBJS = $(patsubst $(SRCDIR)/%.cpp,$(OBJDIR)/%.o,$(HARRIS_SRCS))
 HARRIS_TARGET = harris
 
-all: dirs $(CALIB_TARGET) $(AR_TARGET) $(HARRIS_TARGET)
+# ORB feature-based AR (Uber extension 2)
+FEATURE_AR_SRCS = $(SRCDIR)/feature_ar.cpp $(SRCDIR)/calibration_utils.cpp $(SRCDIR)/virtual_object.cpp
+FEATURE_AR_OBJS = $(patsubst $(SRCDIR)/%.cpp,$(OBJDIR)/%.o,$(FEATURE_AR_SRCS))
+FEATURE_AR_TARGET = feature_ar
+
+all: dirs $(CALIB_TARGET) $(AR_TARGET) $(HARRIS_TARGET) $(FEATURE_AR_TARGET)
 
 dirs:
 	@mkdir -p $(OBJDIR) assets data
@@ -34,10 +39,13 @@ $(AR_TARGET): $(AR_OBJS) | dirs
 $(HARRIS_TARGET): $(HARRIS_OBJS) | dirs
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
 
+$(FEATURE_AR_TARGET): $(FEATURE_AR_OBJS) | dirs
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
+
 $(OBJDIR)/%.o: $(SRCDIR)/%.cpp | dirs
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:
-	rm -rf $(OBJDIR) $(CALIB_TARGET) $(AR_TARGET) $(HARRIS_TARGET)
+	rm -rf $(OBJDIR) $(CALIB_TARGET) $(AR_TARGET) $(HARRIS_TARGET) $(FEATURE_AR_TARGET)
 
 .PHONY: all clean dirs

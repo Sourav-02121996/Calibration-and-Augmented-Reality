@@ -1,5 +1,11 @@
 /**
  * @file calibration.cpp
+ *
+ * Authors: Joseph Defendre,
+ *          Sourav Das
+ *
+ * Date: March 16, 2026
+ *
  * @brief Main program for camera calibration (Tasks 1-3).
  *
  * Opens either a live webcam feed or a single input image and allows the user
@@ -12,7 +18,6 @@
  *   w - Write calibration to data/calibration.yml
  *   q - Quit
  *
- * @author Joseph Defendre
  */
 
 #include "calibration_utils.h"
