@@ -1,7 +1,7 @@
 /**
  * @file virtual_object.h
  * @brief Functions for drawing 3D virtual objects projected onto the image plane.
- * @author Joseph Defendre
+ * @author Joseph Defendre,Sourav Das
  */
 #pragma once
 #include <vector>

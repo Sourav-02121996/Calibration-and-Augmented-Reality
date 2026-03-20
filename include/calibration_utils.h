@@ -1,7 +1,7 @@
 /**
  * @file calibration_utils.h
  * @brief Utility functions for camera calibration I/O and checkerboard detection.
- * @author Joseph Defendre
+ * @author Joseph Defendre, Sourav Das
  */
 #pragma once
 #include <string>
