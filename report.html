@@ -161,7 +161,7 @@
   <!-- =============================== -->
   <h2>1. Project Description</h2>
   <p>
-    This project implements a camera calibration and augmented reality system using OpenCV. The system detects a 9&times;6 internal-corner checkerboard target in real time, collects calibration images interactively, and computes intrinsic camera parameters using Zhang's method via <code>cv::calibrateCamera</code>. Once calibrated, a separate AR program estimates the camera's 6-DOF pose relative to the target using <code>cv::solvePnP</code> and renders 3D coordinate axes together with a multi-colored virtual rocket that tracks the board in real time. A third program demonstrates Harris corner feature detection with interactive parameter tuning, exploring how robust features could serve as an alternative basis for AR without a known target pattern.
+    This project implements a camera calibration and augmented reality system using OpenCV. The system detects a 9&times;6 internal-corner checkerboard target in real time, collects calibration images interactively, and computes intrinsic camera parameters using Zhang's method via <code>'cv::calibrateCamera'</code>. Once calibrated, a separate AR program estimates the camera's 6-DOF pose relative to the target using <code>'cv::solvePnP'</code> and renders 3D coordinate axes together with a multi-colored virtual rocket that tracks the board in real time. A third program demonstrates Harris corner feature detection with interactive parameter tuning, exploring how robust features could serve as an alternative basis for AR without a known target pattern.
   </p>
 
   <!-- =============================== -->
@@ -170,7 +170,7 @@
   <!-- Task 1 -->
   <h3>Task 1: Detect and Extract Target Corners</h3>
   <p>
-    The first program detects a 9&times;6 internal-corner checkerboard target with <code>cv::findChessboardCorners</code>. Detection uses adaptive thresholding and image normalization, and the returned corner locations are refined with <code>cv::cornerSubPix</code> so the final point locations are accurate enough for calibration and pose estimation. The detected corners are then drawn back onto the image with <code>cv::drawChessboardCorners</code> so it is easy to verify that the board has been found correctly.
+    The first program detects a 9&times;6 internal-corner checkerboard target with <code>'cv::findChessboardCorners'</code>. Detection uses adaptive thresholding and image normalization, and the returned corner locations are refined with <code>'cv::cornerSubPix'</code> so the final point locations are accurate enough for calibration and pose estimation. The detected corners are then drawn back onto the image with <code>'cv::drawChessboardCorners'</code> so it is easy to verify that the board has been found correctly.
   </p>
   <p>
     <strong>Target type:</strong> Standard checkerboard pattern with 9 columns and 6 rows of internal corners. In practice, the detector works reliably when the board is well lit and mostly visible. The main limitations are motion blur, strong glare from the tablet screen, and very oblique views where the black and white squares compress together.
@@ -224,14 +224,14 @@
   <!-- Task 3 -->
   <h3>Task 3: Calibrate the Camera</h3>
   <p>
-    After enough calibration samples are saved, pressing <code>c</code> runs <code>cv::calibrateCamera</code> with the <code>CALIB_FIX_ASPECT_RATIO</code> flag. The intrinsic camera matrix is initialized in double precision as:
+    After enough calibration samples are saved, pressing <code>'c'</code> runs <code>'cv::calibrateCamera'</code> with the <code>'CALIB_FIX_ASPECT_RATIO'</code> flag. The intrinsic camera matrix is initialized in double precision as:
   </p>
   <pre>
 [1, 0, cols/2]
 [0, 1, rows/2]
 [0, 0, 1      ]</pre>
   <p>
-    The calibration estimates a 3&times;3 intrinsic matrix and 5 distortion coefficients. After pressing <code>w</code>, the final result is stored in <code>data/calibration.yml</code> so the AR program can reuse the learned camera settings.
+    The calibration estimates a 3&times;3 intrinsic matrix and 5 distortion coefficients. After pressing <code>'w'</code>, the final result is stored in <code>'data/calibration.yml'</code> so the AR program can reuse the learned camera settings.
   </p>
   <p>
     <strong>Calibration results:</strong>
@@ -255,13 +255,13 @@ Reprojection Error: 0.76423538320411288 pixels</pre>
   <!-- Task 4 -->
   <h3>Task 4: Calculate Current Camera Position</h3>
   <p>
-    The AR overlay program reads <code>data/calibration.yml</code>, detects the checkerboard in each frame, and then uses <code>cv::solvePnP</code> to estimate the current pose of the camera relative to the checkerboard. The program prints the rotation vector (<code>rvec</code>) and translation vector (<code>tvec</code>) in real time and also shows them on screen while the target is visible.
+    The AR overlay program reads <code>'data/calibration.yml'</code>, detects the checkerboard in each frame, and then uses <code>'cv::solvePnP'</code> to estimate the current pose of the camera relative to the checkerboard. The program prints the rotation vector (<code>'rvec'</code>) and translation vector (<code>'tvec'</code>) in real time and also shows them on screen while the target is visible.
   </p>
   <p>
-    <strong>Behavior when moving the camera:</strong> Moving the camera left or right causes the X component of <code>tvec</code> to change most strongly, because the board origin shifts horizontally relative to the camera. Moving the camera closer or farther changes the Z component the most, which matches depth change. Tilting the camera changes the components of <code>rvec</code>, because the board orientation relative to the camera changes. These responses make sense and show that the pose estimate is tracking the actual motion of the camera/target pair.
+    <strong>Behavior when moving the camera:</strong> Moving the camera left or right causes the X component of <code>'tvec'</code> to change most strongly, because the board origin shifts horizontally relative to the camera. Moving the camera closer or farther changes the Z component the most, which matches depth change. Tilting the camera changes the components of <code>'rvec'</code>, because the board orientation relative to the camera changes. These responses make sense and show that the pose estimate is tracking the actual motion of the camera/target pair.
   </p>
   <p>
-    This behavior is visible in the three Task 4 screenshots below. Between the first two images, the board shifts slightly left and rotates, and the pose changes from <code>tvec = [-3.589, -8.340, 29.177]</code> to <code>[-4.198, -8.434, 28.893]</code>. In the third image, the target is closer to the camera, and the depth term drops to <code>24.217</code>, which is consistent with the board moving nearer to the camera.
+    This behavior is visible in the three Task 4 screenshots below. Between the first two images, the board shifts slightly left and rotates, and the pose changes from <code>'tvec = [-3.589, -8.340, 29.177]'</code> to <code>'[-4.198, -8.434, 28.893]'</code>. In the third image, the target is closer to the camera, and the depth term drops to <code>'24.217'</code>, which is consistent with the board moving nearer to the camera.
   </p>
   <p>
     One example pose estimate from a saved checkerboard frame is shown below. This was produced by loading the final calibration, detecting the board, and solving for pose:
@@ -271,7 +271,7 @@ Example pose output:
 rvec = [-0.0662, 0.0179, 0.0074]
 tvec = [-4.4533, -5.4108, 18.3572]</pre>
   <p>
-    In simple terms, <code>rvec</code> describes how the board is rotated relative to the camera, and <code>tvec</code> describes where the board is located in 3D space relative to the camera. These values are the basis for the later AR overlay tasks.
+    In simple terms, <code>'rvec'</code> describes how the board is rotated relative to the camera, and <code>'tvec'</code> describes where the board is located in 3D space relative to the camera. These values are the basis for the later AR overlay tasks.
   </p>
   <div class="gallery">
     <figure>
@@ -291,7 +291,7 @@ tvec = [-4.4533, -5.4108, 18.3572]</pre>
   <!-- Task 5 -->
   <h3>Task 5: Project Outside Corners or 3D Axes</h3>
   <p>
-    Given the pose estimate from Task 4, the AR program uses <code>cv::projectPoints</code> to project 3D geometry back onto the image in real time. Two visualizations are shown. First, 3D coordinate axes are attached to the board origin, with the X axis in red, Y axis in green, and Z axis in blue. Second, a cyan rectangular outline is projected around the checkerboard using four 3D points that lie slightly outside the 9&times;6 internal-corner grid on the board plane.
+    Given the pose estimate from Task 4, the AR program uses <code>'cv::projectPoints'</code> to project 3D geometry back onto the image in real time. Two visualizations are shown. First, 3D coordinate axes are attached to the board origin, with the X axis in red, Y axis in green, and Z axis in blue. Second, a cyan rectangular outline is projected around the checkerboard using four 3D points that lie slightly outside the 9&times;6 internal-corner grid on the board plane.
   </p>
   <p>
     The projected geometry appears in the correct locations on the target. As the board rotates, translates, or changes distance from the camera, both the axes and the cyan outline remain aligned with the checkerboard instead of drifting in the image. This indicates that the pose estimate and projection step are working correctly.
@@ -323,7 +323,7 @@ tvec = [-4.4533, -5.4108, 18.3572]</pre>
     The object contains a blue rocket body, a red nose cone, yellow fins, a green front window, and a cyan side pod mounted on one side. The side pod and the unequal fin shapes intentionally break symmetry, so it is easy to tell whether the projected orientation is correct as the camera moves around the board.
   </p>
   <p>
-    All object vertices are defined in 3D world coordinates and projected into image coordinates with <code>cv::projectPoints</code> using the current <code>rvec</code>, <code>tvec</code>, camera matrix, and distortion coefficients. The resulting 2D endpoints are then connected with colored <code>cv::line</code> calls. In practice, the rocket remains locked to the checkerboard and keeps the correct perspective as the target rotates or changes distance from the camera.
+    All object vertices are defined in 3D world coordinates and projected into image coordinates with <code>'cv::projectPoints'</code> using the current <code>'rvec'</code>, <code>'tvec'</code>, camera matrix, and distortion coefficients. The resulting 2D endpoints are then connected with colored <code>'cv::line'</code> calls. In practice, the rocket remains locked to the checkerboard and keeps the correct perspective as the target rotates or changes distance from the camera.
   </p>
   <p>
     This satisfies the report requirement to describe the virtual object and include screenshots of the system in action. The screenshots below show the rocket floating above the board from several viewpoints while maintaining the correct orientation.
@@ -345,7 +345,7 @@ tvec = [-4.4533, -5.4108, 18.3572]</pre>
 
   <h3>Task 7</h3>
   <p>
-    For the robust feature task, a separate Harris corner detector program was used. The program computes <code>cv::cornerHarris</code> on each frame, normalizes the response to the 0&ndash;255 range, and marks local maxima above a user-controlled threshold. The detector supports interactive threshold adjustment, block size changes, and Sobel aperture changes. For a repeatable demonstration, the chosen pattern was <code>fiducial_pattern.jpeg</code>, which contains several strong black/white corners and nested rectangular structures.
+    For the robust feature task, a separate Harris corner detector program was used. The program computes <code>'cv::cornerHarris'</code> on each frame, normalizes the response to the 0&ndash;255 range, and marks local maxima above a user-controlled threshold. The detector supports interactive threshold adjustment, block size changes, and Sobel aperture changes. For a repeatable demonstration, the chosen pattern was <code>'fiducial_pattern.jpeg'</code>, which contains several strong black/white corners and nested rectangular structures.
   </p>
   <p>
     The Harris detector responds strongly at black/white intensity junctions, so the fiducial marker produces stable detections around the outer border, the square windows, and the internal block features. Lower thresholds show many more points, including weaker responses around nearby edges, while higher thresholds keep only the strongest corners. Increasing the block size smooths the response and changes which corners survive, while changing the aperture size affects gradient estimation and can bring back additional features.
@@ -381,7 +381,7 @@ tvec = [-4.4533, -5.4108, 18.3572]</pre>
   <!-- =============================== -->
   <h2>3. Extensions</h2>
   <p>
-    <strong>Uber extension 2:</strong> point tracking and augmented reality with ORB feature points. In addition to the checkerboard-based AR system, a separate feature-tracking AR program was implemented using the calibrated camera intrinsics learned from the checkerboard workflow. The reference target for this extension is <code>fiducial_pattern.jpeg</code>, which contains strong repeatable corners and internal structure suitable for descriptor matching.
+    <strong>Uber extension 2:</strong> Point tracking and augmented reality with ORB feature points. In addition to the checkerboard-based AR system, a separate feature-tracking AR program was implemented using the calibrated camera intrinsics learned from the checkerboard workflow. The reference target for this extension is <code>'fiducial_pattern.jpeg'</code>, which contains strong repeatable corners and internal structure suitable for descriptor matching.
   </p>
   <p>
     The extension detects ORB keypoints and descriptors on the reference target and on the live frame, matches them with a ratio test, and estimates a homography with RANSAC to locate the planar target in the image. Once the target is found, the system recovers a camera pose for the image target and projects the same 3D rocket object used in the checkerboard AR portion of the assignment. To make the overlay more stable in video, the implementation also smooths the recovered target corners and pose across frames and keeps the pose alive briefly across short tracking dropouts.
@@ -404,7 +404,7 @@ tvec = [-4.4533, -5.4108, 18.3572]</pre>
     </figure>
   </div>
   <p>
-    <strong>Non-checkerboard target extension:</strong> the AR system was also adapted to work with a non-checkerboard image target, using the book-cover style image <code>assets/new_target.jpg</code> as the reference object. The four outer corners of the printed/displayed image define the target plane, while ORB features inside the artwork are used to locate the target in the live frame. Once the target is found, the system estimates the pose of that image plane and places the same 3D rocket object relative to the image instead of the checkerboard.
+    <strong>Non-checkerboard target extension:</strong> The AR system was also adapted to work with a non-checkerboard image target, using the book-cover style image <code>'assets/new_target.jpg'</code> as the reference object. The four outer corners of the printed/displayed image define the target plane, while ORB features inside the artwork are used to locate the target in the live frame. Once the target is found, the system estimates the pose of that image plane and places the same 3D rocket object relative to the image instead of the checkerboard.
   </p>
   <p>
     This extension shows that the AR pipeline is not limited to calibration boards or fiducial-style patterns. The chosen target image contains strong distinctive structure in the text, skeleton illustration, syringe, and stethoscope, which provides many stable local features for matching. As a result, the rocket can be anchored to the book-cover image while the camera viewpoint changes, demonstrating augmented reality on a custom planar target selected by the user.
@@ -439,7 +439,9 @@ tvec = [-4.4533, -5.4108, 18.3572]</pre>
   <!-- =============================== -->
   <h2>5. Acknowledgments</h2>
   <ul>
-    <li><strong>OpenCV Documentation.</strong> Reference for camera calibration, checkerboard detection, feature matching, homography estimation, optical flow, <code>solvePnP</code>, and <code>projectPoints</code>.</li>
+    <li><strong>Claude (Anthropic):</strong> Used as a generative AI assistant for help with code debugging, and understanding the concepts.</li>
+    <li><strong>OpenCV Documentation.</strong> Reference for camera calibration, checkerboard detection, feature matching, homography estimation, optical flow, <code>'solvePnP'</code>, and <code>'projectPoints'</code>.</li>
+    <li><strong>OpenCV Tutorials and Example Workflows.</strong> Helpful for understanding the full calibration pipeline and the practical use of OpenCV functions for feature detection, matching, and pose recovery.</li>
     <li><strong>CS 5330 Course Materials.</strong> The project specification and course guidance informed the calibration, pose-estimation, and augmented reality portions of the implementation.</li>
     <li><strong>Professor Bruce Maxwell.</strong> Provided the checkerboard target image and the assignment framework.</li>
   </ul>

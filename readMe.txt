@@ -45,7 +45,7 @@ Prerequisites:
 Build Steps:
 ------------
 1. Navigate to the project directory:
-   cd /Users/souravdas/Documents/CS5330/project4-calibration-ar
+   cd path/to/project4-calibration-ar
 
 2. Build all targets:
    make
@@ -183,9 +183,16 @@ Time travel days used: 0
                               ACKNOWLEDGEMENTS
 ================================================================================
 
+- Claude (Anthropic)
+  Used as a generative AI assistant for help with the debugging, and understanding the concepts.
+
 - OpenCV Documentation
   Reference for camera calibration, checkerboard detection, feature matching,
   homography estimation, optical flow, solvePnP, and projectPoints.
+
+- OpenCV Tutorials and Example Workflows
+  Helpful for understanding the overall calibration pipeline and the practical
+  use of OpenCV functions for feature detection, matching, and pose recovery.
 
 - CS 5330 Course Materials
   Project specification and course guidance for calibration, pose estimation,
